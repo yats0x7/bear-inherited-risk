@@ -211,3 +211,7 @@ tests/               offline unit tests
   Vulnerabilities?", ICSE-SEIP 2023. https://arxiv.org/abs/2210.14884
 - Zahan, Rahman, Williams, "Assumptions to Evidence" (npm), 2025.
   https://arxiv.org/abs/2504.14026
+
+## License
+
+Apache-2.0, see `LICENSE`.

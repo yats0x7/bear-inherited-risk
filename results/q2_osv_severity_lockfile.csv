@@ -1,0 +1,4 @@
+system,CRITICAL,HIGH,MODERATE,LOW,UNRATED,all
+npm,0,8,2,2,0,12
+pypi,3,33,41,22,1,100
+all,3,41,43,24,1,112

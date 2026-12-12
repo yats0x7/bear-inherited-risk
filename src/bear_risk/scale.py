@@ -54,7 +54,7 @@ def load_snapshot() -> tuple[dict, dict[str, dict]]:
     blobs = {name: fetch(name) for name in pin["files"]}
     for name, blob in blobs.items():
         if hashlib.sha256(blob).hexdigest() != pin["files"][name]:
-            print(f"warning: {name} differs from the pinned snapshot, numbers will not match results/")
+            raise SystemExit(f"{name} does not match the hash in {PIN}. Delete {CACHE} to refetch, or update the pin.")
     index = json.loads(blobs["index.json"])
     ecos = {e: json.loads(gzip.decompress(blobs[f"eco-{e}.json.gz"])) for e in index["ecos"]}
     return index, ecos

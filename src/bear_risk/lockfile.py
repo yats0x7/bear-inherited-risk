@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 from collections import deque
@@ -26,7 +27,7 @@ import pandas as pd
 
 from . import sources
 from .http import fetch_json
-from .vulnstats import depth_table, severity_table
+from .vulnstats import depth_table, lockfile_summary, severity_table
 
 PYTHON_VERSION = "3.12"
 
@@ -171,6 +172,9 @@ def resolve(system: str, name: str, version: str, before: str | None, workdir: P
 
 def collect_lockfiles(as_of: str, days_back: int = 365, out: Path = Path("data/lockfile")) -> None:
     """Resolve every root as of `days_back` days before as_of, then query OSV."""
+    for tool in ("npm", "uv"):
+        if not shutil.which(tool):
+            raise SystemExit(f"{tool} not found. The lockfile step needs npm and uv, or skip it with --no-lockfiles.")
     out.mkdir(parents=True, exist_ok=True)
     cutoff = (date.fromisoformat(as_of) - timedelta(days=days_back)).isoformat()
     roots = pd.read_csv("data/roots.csv")
@@ -207,8 +211,10 @@ def lockfile_tables(out: Path) -> dict[str, pd.DataFrame]:
     m = pd.read_csv(out / "membership.csv")
     hits = pd.read_csv(out / "osv_hits.csv")
     vulns = pd.read_csv(out / "vulns.csv")
-    cutoff = pd.read_csv(out / "roots_then.csv")["cutoff"].iloc[0]
+    then = pd.read_csv(out / "roots_then.csv")
+    cutoff = then["cutoff"].iloc[0]
     return {
+        "q2_lockfile_summary": lockfile_summary(m, hits, vulns, then),
         "q2_osv_by_depth_lockfile": depth_table(m, hits, vulns, f"lockfile {cutoff}"),
         "q2_osv_severity_lockfile": severity_table(m, hits, vulns),
     }

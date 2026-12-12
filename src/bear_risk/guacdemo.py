@@ -88,7 +88,6 @@ def main(argv: list[str] | None = None) -> None:
     flaws_by_depth: Counter = Counter()
     pkgs_by_depth: dict[int, set] = {}
     for cv in data["data"]["CertifyVuln"]:
-        vid = cv["vulnerability"]["vulnerabilityIDs"][0]["vulnerabilityID"]
         if cv["vulnerability"]["type"] == "novuln":
             continue
         for ns in cv["package"]["namespaces"]:

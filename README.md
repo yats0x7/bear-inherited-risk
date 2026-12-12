@@ -14,19 +14,22 @@ for a fresh install, once for a lockfile that is a year old.
 There are two parts. The pilot is 20 roots, small enough to check every
 number by hand, and it is where I found out which data holds up and which
 falls apart. The second part reruns the same tables on a much bigger
-snapshot: five ecosystems, about 10,000 sampled packages each. That snapshot
+snapshot: five ecosystems, the 10,000 most downloaded packages in each plus
+some lower rank ranges. That snapshot
 also feeds an explorer where you can look up one package and see what sits
 under it: https://depstudy.airis.org.in/
 
 ## Run it
 
 Needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and npm. npm is only
-used for the lockfile step, and Docker only for the Syft and GUAC demos.
+used for the lockfile step, so without it add `--no-lockfiles`. Docker is
+only for the Syft and GUAC demos.
 
 ```sh
 uv run bear-risk run --as-of 2026-12-05   # the 20-root pilot
+uv run bear-risk run --reselect           # same, but pick the 20 roots again
 uv run bear-risk scale                    # the same tables on 5 ecosystems
-uv run bear-risk snapshot --limit 200     # rebuild part of that snapshot
+uv run bear-risk snapshot --limit 200     # rebuild part of it: about an hour, several GB
 uv run bear-risk compare                  # and check it against the original
 uv run pytest
 ```
@@ -36,12 +39,13 @@ them, name the ecosystems you want: `--eco pypi --eco npm`.
 
 The first run takes a couple of minutes. Every API response is cached in
 `.cache/`, so later runs are fast and make no network calls. Delete `.cache/`
-to refetch.
+to refetch. A fresh clone has no cache, so it gets today's Scorecards and
+its numbers land a point or two from the ones below.
 
 Optional demos:
 
 ```sh
-uv run python -m bear_risk.syftcheck                     # Syft SBOM vs deps.dev, 2 roots
+uv run python -m bear_risk.syftcheck                     # Syft SBOM vs deps.dev, 2 roots, after a pilot run
 uv run python -m bear_risk.guacdemo --as-of 2026-12-05   # needs a GUAC server, see the file
 ```
 
@@ -53,8 +57,11 @@ uv run python -m bear_risk.guacdemo --as-of 2026-12-05   # needs a GUAC server, 
    Keep a package if deps.dev resolves its current version, it has at least
    3 direct dependencies, deps.dev links it to a GitHub repo, and no earlier
    root lives in the same repo. Stop at 10 per ecosystem. Both rankings are
-   saved in `inputs/` so the pick is the same every run. Every candidate and
-   the reason it was skipped goes to `data/root_selection_log.csv`.
+   saved in `inputs/`. The pick still depends on the day, because the rule
+   asks deps.dev. So the 20 roots I got on 2026-12-05 are saved in
+   `inputs/pilot-roots.csv` and every run reuses them. `--reselect` picks
+   again and writes each candidate and why it was skipped to
+   `data/root_selection_log.csv`.
 2. **Get the trees** (`sources.py`, `collect.py`). deps.dev v3 gives the
    resolved graph. Depth is the shortest path from the root.
 3. **Map packages to repos.** deps.dev lists source repo links with a
@@ -100,8 +107,10 @@ attestation. The rest come from metadata anyone can type.
 check. Only 5 of 78 dependency repos had them, so Scorecard's own
 Vulnerabilities check can't stand in for OSV here.
 
-**Q1, which checks fail most.** "Failing" means a check score below 5.
-Inconclusive (-1) results are left out.
+**Q1, which checks fail.** "Failing" means a check score below 5.
+Inconclusive (-1) results are left out. These are five checks I picked: the
+four that Zahan et al. single out, plus Pinned-Dependencies. Each cell is
+out of 25 to 39 repos.
 
 | check | npm deps | PyPI deps |
 |---|---|---|
@@ -115,7 +124,9 @@ npm dependency repos fail a lot more often than PyPI ones. Part of that is
 what npm trees look like: lots of tiny single-maintainer packages that are
 done and rarely touched, which Scorecard reads as unmaintained and
 unreviewed. Low here means "the practice isn't visible", not "this package is
-dangerous". Full table: `results/q1_check_failures.csv`.
+dangerous". Fuzzing and SAST fail more often than anything in this table,
+97% to 100% for npm, and so does CII-Best-Practices. Full table:
+`results/q1_check_failures.csv`.
 
 **Q2, hidden dependency risk.** 5 roots scored 7 or more themselves, and 3 of
 those pull in at least one repo scoring below 5. In all 16 roots that have
@@ -130,7 +141,7 @@ Known vulnerabilities track time much more than depth:
   npm roots carry at least one affected version. 112 distinct flaws, 3
   critical and 41 high. 111 of the 112 were published after the lock date.
   Most sit at depth 1, but some show up at depth 2 and 3+
-  (`results/q2_osv_by_depth_lockfile.csv`).
+  (`results/q2_lockfile_summary.csv`, `results/q2_osv_by_depth_lockfile.csv`).
 
 **Q3, shared weak points.** In the PyPI sample 11 dependency repos are
 reached by 3 or more of the 10 roots, one of them by 6. Across both
@@ -141,8 +152,9 @@ purpose.
 **Thresholds matter a lot.** With the overall score, 37% to 62% of dependency
 repos count as low depending on the cut-off (4, 5 or 6). With "any check
 below the cut-off" every repo is low, which tells you nothing. Using only the
-four practices Zahan et al. linked to fewer vulnerabilities (Maintained,
-Code-Review, Branch-Protection, Security-Policy) gives 81% to 94%. See
+four practices Zahan et al. found mattered most for vulnerability counts
+(Maintained, Code-Review, Branch-Protection, Security-Policy) gives 81% to
+94%. A check with no result counts as not failing there. See
 `results/thresholds.csv`.
 
 **deps.dev vs real resolvers.** For all 10 npm roots, deps.dev and
@@ -151,6 +163,22 @@ uv adds 4 packages in total that deps.dev leaves out. They come from
 dependencies behind environment markers, `typing-extensions` on Python 3.12
 is one.
 Syft reading the lockfiles agreed (`results/syft_crosscheck.csv`).
+
+**The sample moved when I picked it again.** On 2026-12-05 deps.dev answered
+"not found" for the dependency graph of 49 of the 142 PyPI packages the rule
+looked at, and my code treats that as a reason to skip. boto3 and pydantic
+went that way, httpx too, so the PyPI sample reaches down to rank 142.
+Eight days later the same rule missed 1 graph and stopped at rank 62. It
+picked 4 different PyPI roots out of 10 and 1 different npm root. The npm
+one had a release two days old that deps.dev hadn't resolved yet.
+
+With that second sample, 5 of 7 roots scoring 7 or more pull in a repo below
+5, against 3 of 5 here. 42% to 71% of dependency repos count as low, against
+37% to 62%. The year-old lockfiles carry 72 distinct flaws, against 112. Fresh
+installs have no OSV advisories either way. So the direction holds and the
+sizes don't. The tables are in `results/reselect_2026-12-13.md`. Rerunning
+the saved 20 roots that day moved the tables by a point or two at most, so
+the change comes from the pick and not from eight days of new data.
 
 **GUAC.** The demo loads one SBOM, s3fs as locked a year ago, into an
 in-memory GUAC with `--add-vuln-on-ingest` and queries `CertifyVuln` over
@@ -162,12 +190,18 @@ so the demo asks Syft for 1.5.
 ## At scale (5 ecosystems)
 
 `bear-risk scale` reads the snapshot behind the explorer, collected
-2026-12-06. For each of PyPI, npm, crates.io, RubyGems and Go, about 10,000
-packages were sampled across popularity tiers and resolved with the real
-package manager, then matched to Scorecard and OSV. A root counts if it has
-a Scorecard and at least 5 dependencies outside its own repo, one root per
-repo. The numbers below are for the most downloaded tier. The other tiers
-are in `results/scale_headline.csv`.
+2026-12-06 on a cluster. Its metadata names pip (uv), npm and cargo as the
+resolvers. For each of PyPI, npm, crates.io, RubyGems and Go it holds the
+packages at ranks 1 to 10,000 that resolved, from 8,650 for Go to 9,927 for
+crates.io. Lower tiers follow: up to rank 15,000 or so for PyPI and npm, up
+to 20,000 and then 40,001 to 50,000 for the other three, and 30,001 to
+40,000 for crates.io as well. That makes 13,608 roots for PyPI and 38,480
+for crates.io. Every package is matched to Scorecard and OSV.
+
+A root counts if it has a Scorecard and at least 5 dependencies outside its
+own repo, one root per repo. That keeps 13% to 26% of the top tier. The
+numbers below are for that tier. The others are in
+`results/scale_headline.csv`.
 
 | | PyPI | npm | crates.io | RubyGems | Go |
 |---|---|---|---|---|---|
@@ -178,11 +212,18 @@ are in `results/scale_headline.csv`.
 | dependency packages with a Scorecard | 70% | 82% | 66% | 58% | 90% |
 | has a dependency with a known vulnerability | 3% | 13% | 20% | 10% | 83% |
 
+Shares in this table count packages that have a score. The pilot counts
+repos. Counted per repo the crates.io median is 50%, and the other four
+move by three points or less.
+
 What the pilot got right, and what it missed:
 
 - "Has at least one low dependency" is nearly useless outside PyPI. It sits
   at 97% or more, so it can't tell ecosystems or projects apart. The share
   of dependencies that are low can: 17% for PyPI against 75% for npm.
+- "At least one" is also mostly a measure of tree size. Among PyPI roots
+  with 8 dependencies or fewer, 56% have a low one. With more than 17 it is
+  98%.
 - A good score of your own says little about what you pull in. Roots at 7+
   inherit a low dependency almost as often as everyone else.
 - The threshold problem is the same everywhere. With a cut-off of 4, 37% of
@@ -198,13 +239,18 @@ What the pilot got right, and what it missed:
 - "Fresh installs have no known vulnerabilities" does not survive. It was
   true for 20 roots. Here 3% of PyPI roots and 13% of npm roots resolve to
   at least one affected version today.
-- Go stands out at 83%. Go picks the oldest version that satisfies every
-  requirement instead of the newest, so a Go build behaves like an old
-  lockfile by design. That fits the pilot's lockfile result, but I haven't
-  tested it directly.
+- Go stands out at 83%. Most of that is golang.org/x: 1,702 of the 1,863
+  affected roots carry a flagged golang.org/x module, and for 714 it is the
+  only flagged thing they have. Leave those modules out and it is 51%. OSV
+  matches whole modules here, so none of this says the vulnerable function
+  is ever called.
+- Go also picks the oldest version that satisfies every requirement instead
+  of the newest, so a Go build behaves like an old lockfile by design. That
+  fits the pilot's lockfile result, but I haven't tested it directly.
 - Known vulnerabilities climb as packages get less popular: 20% of the most
-  downloaded crates.io roots against 63% in the deep tail. The share of low
-  dependencies barely moves across tiers.
+  downloaded crates.io roots against 63% in the deep tail. Trees get bigger
+  on the way down too, a median of 16 dependencies against 34, so part of
+  that is size. The share of low dependencies barely moves across tiers.
 
 The snapshot has no Scorecard scan dates and no provenance for repo links,
 so stale scores and attested links are still pilot-only. So is depth.
@@ -248,25 +294,32 @@ built on 2026-12-12. That is six days after the pinned snapshot.
 |---|---|---|---|---|---|
 | roots resolved | 184 of 200 | 186 of 200 | 196 of 200 | 189 of 200 | 59 of 60 |
 | same release as the snapshot | 87% | 91% | 91% | 97% | 93% |
-| identical dependency names | 90% | 78% | 53% | 84% | 97% |
-| mean overlap of dependency names | 97% | 88% | 92% | 98% | 98% |
+| roots with any dependency | 132 | 114 | 174 | 129 | 38 |
+| of those, identical dependency names | 86% | 64% | 47% | 77% | 95% |
+| of those, mean overlap of names | 95% | 80% | 91% | 96% | 97% |
 | same score, package versions in both | 89% | 94% | 92% | 91% | 81% |
+| roots that pass the rule on both sides | 44 | 43 | 49 | 15 | 15 |
 | has a dependency below 5, rebuilt | 75% | 95% | 100% | 93% | 100% |
-| same roots in the snapshot | 76% | 98% | 100% | 89% | 100% |
-| has a vulnerable dependency, rebuilt | 9% | 26% | 45% | 13% | 80% |
-| same roots in the snapshot | 9% | 22% | 46% | 16% | 80% |
+| same roots in the snapshot | 77% | 98% | 100% | 93% | 100% |
+| has a vulnerable dependency, rebuilt | 9% | 26% | 41% | 13% | 80% |
+| same roots in the snapshot | 9% | 23% | 45% | 20% | 80% |
 
-The last four rows only count roots that pass the rule from the top of this
-section. That is 15 to 53 roots per ecosystem, so a few points either way
-is noise. The full table is `results/snapshot_compare.csv`.
+Roots with no dependencies on either side are left out of the two overlap
+rows, since they would all count as a perfect match. The last four rows
+only count roots that pass the rule from the top of this section in both
+snapshots. That is 15 to 49 roots per ecosystem, so one root is 2 to 7
+points. They come from every popularity tier, which is why the vulnerable
+shares are higher than in the top-tier table. The full table is
+`results/snapshot_compare.csv`.
 
-- Go and RubyGems come out close to the real tools, PyPI too.
+- Go comes out closest. PyPI and RubyGems share 95% of the names or more on
+  average.
 - npm is further off. npm's own lockfile includes peer dependencies and the
   optional per-platform packages, and deps.dev leaves those out.
-- crates.io agrees on the answers but only half the trees are identical.
-  Where they differ the snapshot usually has a few more crates. I don't
-  know why yet. Features switched on by other crates resolved in the same
-  cargo run would do it.
+- crates.io is close on the answers but fewer than half the trees are
+  identical. Where they differ the snapshot usually has a few more crates.
+  I don't know why yet. Features switched on by other crates resolved in
+  the same cargo run would do it.
 - Some scores differ. Scorecard scanned again on 2026-12-07, between the
   two collections.
 - The comparison also found a bug in my pilot, the case-sensitive Scorecard
@@ -281,6 +334,9 @@ cluster.
 
 - The pilot is 20 roots, all near the top of the download charts. The
   bigger snapshot shows it understates inherited risk.
+- The PyPI roots were picked on a day when deps.dev had no graph for a third
+  of the candidates, so the most downloaded packages are missing from the
+  sample. Picking again changes 5 of the 20 roots.
 - The code that collected the pinned 5-ecosystem snapshot is not in this
   repo. `bear-risk snapshot` is a separate collector that has only been run
   on a sample. The snapshot files are pinned by hash in
@@ -299,6 +355,24 @@ cluster.
   will be wrong.
 - Scorecard is a heuristic about visible practices. It says nothing about
   code quality, and a finished tiny package can score low for good reasons.
+  Zahan et al.'s models explained 9% to 12% of the variance in
+  vulnerability counts, and packages with a higher aggregate score had more
+  reported vulnerabilities, not fewer.
+- A score describes the repo as it is today. Here it gets attached to
+  versions locked a year ago and to the old versions Go selects.
+- Fresh against year-old is not a fair race. Today's releases haven't had a
+  year to collect advisories yet.
+- OSV matches package versions. Nothing here checks whether the vulnerable
+  code is reachable.
+- In the lockfile depth table a flaw found at two depths counts in both
+  rows, so the rows add up to more than 112.
+- The intervals in `results/scale_headline.csv` treat roots as independent.
+  They share dependencies, so the real uncertainty is wider.
+- Branch-Protection has no result for 21% to 34% of dependency repos, and a
+  check with no result is never counted as failing.
+- The lockfile step lets uv build source-only packages to read their
+  metadata, and that runs their build code. Use a container if you don't
+  trust the packages.
 - Nothing here claims cause and effect.
 - The year-old lockfile uses one date and one platform, macOS with Python 3.12.
 
@@ -307,7 +381,9 @@ cluster.
 - **Sampling.** Download rank is easy to reproduce but leans toward well-run
   packages. Next: add a random stratum from deps.dev or ecosyste.ms, and try
   Criticality Score once its issue-count bug is fixed
-  (ossf/criticality_score#842).
+  (ossf/criticality_score#842). A missing graph should mean "try the
+  previous release" or "ask again tomorrow", not "skip". Save the pick with
+  the data, as `inputs/pilot-roots.csv` does now.
 - **Thresholds.** Report the overall score and a few key checks side by
   side. "Any check fails" flags everything.
 - **Missing data.** Keep four buckets (fresh, stale, no Scorecard, no repo
@@ -323,19 +399,21 @@ cluster.
 ## Fair reporting
 
 `results/` has no list of low-scoring dependencies and no ranking of
-maintainers. The tables only count things. Package and repo names stay in
-the local `data/` folder. Only vulnerabilities already public in OSV are
-used.
+maintainers. The tables only count things. Names of dependencies and their
+repos stay in the local `data/` folder. The 20 roots are named in
+`inputs/pilot-roots.csv`, and the Syft and GUAC outputs name the roots they
+ran on. Only vulnerabilities already public in OSV are used.
 
 The explorer is different on purpose: it lets you look up a package by
 name, because that is what a maintainer checking their own project needs.
-Whether it should also list the most-shared weak packages by name is one of
-the open questions above, and I haven't settled it.
+Right now it also lists the 14 weak packages that the most projects share,
+by name. That goes against the rule above. Whether it should stay is one of
+the open questions, and I haven't settled it.
 
 ## Layout
 
 ```
-inputs/              pinned download rankings and snapshot hashes
+inputs/              download rankings, the pilot's 20 roots, snapshot hashes
 src/bear_risk/
   http.py            cached, rate-limited HTTP
   sources.py         deps.dev, Scorecard API, OSV

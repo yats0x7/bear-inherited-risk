@@ -83,3 +83,29 @@ def severity_table(members: pd.DataFrame, hits: pd.DataFrame, vulns: pd.DataFram
     m["severity"] = m["flaw"].map(sev)
     tab = pd.crosstab(m["system"], m["severity"], margins=True, margins_name="all")
     return tab.reindex(columns=[c for c in SEVERITY_ORDER + ["all"] if c in tab.columns])
+
+
+def lockfile_summary(members: pd.DataFrame, hits: pd.DataFrame, vulns: pd.DataFrame, then: pd.DataFrame) -> pd.DataFrame:
+    """Per ecosystem: roots resolved, roots affected at any depth, and how many flaws came out after the lock."""
+    cutoff = then["cutoff"].iloc[0]
+    vulns = vulns[vulns["withdrawn"] != True]  # noqa: E712
+    canon = canonical_ids(vulns)
+    # a flaw is as old as its earliest record
+    first_seen = vulns.assign(flaw=vulns["id"].map(canon)).groupby("flaw")["published"].min()
+    m = members.merge(hits[hits["vuln_id"].isin(canon)], on="purl")
+    m = m.assign(flaw=m["vuln_id"].map(canon))
+    rows = []
+    for system in [*sorted(then["system"].unique()), "all"]:
+        pick = lambda d: d if system == "all" else d[d["system"] == system]  # noqa: E731
+        flaws = pick(m)["flaw"].unique()
+        rows.append(
+            {
+                "system": system,
+                "roots": len(pick(then)),
+                "roots resolved": pick(members)["root"].nunique(),
+                "roots with an affected version": pick(m)["root"].nunique(),
+                "distinct flaws": len(flaws),
+                f"published after {cutoff}": int((first_seen.reindex(flaws).str[:10] > cutoff).sum()),
+            }
+        )
+    return pd.DataFrame(rows).set_index("system")

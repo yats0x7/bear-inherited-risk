@@ -1,7 +1,7 @@
 [project]
 name = "bear-risk"
 version = "0.1.0"
-description = "Inherited supply chain risk across npm and PyPI dependency trees"
+description = "Inherited supply chain risk across open source dependency trees"
 readme = "README.md"
 license = "Apache-2.0"
 authors = [

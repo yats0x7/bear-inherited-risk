@@ -1,0 +1,4 @@
+system,roots,roots resolved,roots with an affected version,distinct flaws,published after 2025-12-05
+npm,10,10,1,12,12
+pypi,10,10,8,100,99
+all,20,20,9,112,111

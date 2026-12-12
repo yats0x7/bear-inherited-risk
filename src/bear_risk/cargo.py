@@ -69,7 +69,9 @@ def resolve(crate: str, version: str) -> list[tuple[str, str]] | None:
                 check=True,
             )
             deps = parse_tree(tree.stdout, crate)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            return None
+        except subprocess.CalledProcessError:
             deps = None
 
     CACHE.mkdir(parents=True, exist_ok=True)

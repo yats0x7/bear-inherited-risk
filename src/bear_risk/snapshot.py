@@ -25,9 +25,9 @@ from pathlib import Path
 import pandas as pd
 
 from . import cargo, gems, gomod, sources
-from .http import fetch_json
-from .scale import MIN_DEPS, NAME, REPO, SCORE, VERSION, VULNS, WELL, analysed_roots, load_snapshot
 from .analyze import LOW, RESULTS
+from .http import fetch_json
+from .scale import MIN_DEPS, NAME, SCORE, VERSION, VULNS, WELL, analysed_roots, load_snapshot
 
 OUT = Path("work/snapshot")
 WORKERS = 8
@@ -244,11 +244,14 @@ def compare(path: Path = OUT) -> pd.DataFrame:
     for name, eco in built.items():
         ours, theirs = _trees(eco), _trees(pinned[name])
         shared = sorted(set(ours) & set(theirs))
+        # roots with no dependencies on either side would count as a perfect
+        # match, so the overlap only looks at roots that have some
         overlap, same_version, same_scored, same_low = [], 0, 0, 0
         for root in shared:
             (mine, my_deps), (other, other_deps) = ours[root], theirs[root]
             a, b = {d[NAME] for d in my_deps}, {d[NAME] for d in other_deps}
-            overlap.append(len(a & b) / len(a | b) if a | b else 1.0)
+            if a | b:
+                overlap.append(len(a & b) / len(a | b))
             same_version += mine[VERSION] == other[VERSION]
             same_scored += (mine[SCORE] is None) == (other[SCORE] is None)
             same_low += _any_low(my_deps) == _any_low(other_deps)
@@ -261,13 +264,15 @@ def compare(path: Path = OUT) -> pd.DataFrame:
             for a, b in pairs
         )
 
-        # apply the root rule to the same roots on both sides
+        # the root rule on both sides, then only roots that pass it in both
         subset = {
             "packages": pinned[name]["packages"],
             "roots": [r for r in pinned[name]["roots"] if pinned[name]["packages"][r[0]][NAME] in ours],
         }
-        here = [deps for _, deps in analysed_roots(eco)]
-        there = [deps for _, deps in analysed_roots(subset)]
+        kept_here = {root[NAME]: deps for root, deps in analysed_roots(eco)}
+        kept_there = {root[NAME]: deps for root, deps in analysed_roots(subset)}
+        both = sorted(set(kept_here) & set(kept_there))
+        here, there = [kept_here[r] for r in both], [kept_there[r] for r in both]
 
         def share(trees, test):
             return round(sum(map(test, trees)) / len(trees), 3) if trees else None
@@ -279,14 +284,16 @@ def compare(path: Path = OUT) -> pd.DataFrame:
                 "roots asked for": eco["sampled"],
                 "roots resolved": n,
                 "same version": round(same_version / n, 3),
-                "identical dependency names": round(sum(o == 1.0 for o in overlap) / n, 3),
-                "mean overlap of names": round(sum(overlap) / n, 3),
+                "roots with dependencies": len(overlap),
+                "identical dependency names": round(sum(o == 1.0 for o in overlap) / len(overlap), 3),
+                "mean overlap of names": round(sum(overlap) / len(overlap), 3),
                 "root scored in both or neither": round(same_scored / n, 3),
                 "same answer on any low dependency": round(same_low / n, 3),
                 "package versions in both": len(pairs),
                 "of those, same score": round(same_score / len(pairs), 3) if pairs else None,
-                "analysed roots, rebuilt": len(here),
-                "analysed roots, pinned": len(there),
+                "analysed roots, rebuilt": len(kept_here),
+                "analysed roots, pinned": len(kept_there),
+                "analysed in both": len(both),
                 "any low dependency, rebuilt": share(here, _any_low),
                 "any low dependency, pinned": share(there, _any_low),
                 "any vulnerable dependency, rebuilt": share(here, lambda ds: any(d[VULNS] for d in ds)),

@@ -13,8 +13,6 @@ DEPSDEV = "https://api.deps.dev/v3"
 SCORECARD = "https://api.scorecard.dev/projects"
 OSV = "https://api.osv.dev/v1"
 
-SYSTEMS = {"npm": "npm", "pypi": "pypi"}
-
 
 def _pkg(name: str) -> str:
     return quote(name, safe="")

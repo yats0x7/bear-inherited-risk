@@ -1,6 +1,6 @@
-ecosystem,roots asked for,roots resolved,same version,identical dependency names,mean overlap of names,root scored in both or neither,same answer on any low dependency,package versions in both,"of those, same score","analysed roots, rebuilt","analysed roots, pinned","any low dependency, rebuilt","any low dependency, pinned","any vulnerable dependency, rebuilt","any vulnerable dependency, pinned"
-pypi,200,184,0.87,0.902,0.966,0.989,0.978,793,0.89,44,45,0.75,0.756,0.091,0.089
-npm,200,186,0.909,0.78,0.875,0.989,0.941,1768,0.939,43,51,0.953,0.98,0.256,0.216
-cargo,200,196,0.913,0.526,0.918,0.99,0.949,2823,0.918,53,50,1.0,1.0,0.453,0.46
-rubygems,200,189,0.968,0.841,0.976,0.968,0.968,1123,0.913,15,19,0.933,0.895,0.133,0.158
-go,60,59,0.932,0.966,0.983,0.966,0.932,519,0.811,15,15,1.0,1.0,0.8,0.8
+ecosystem,roots asked for,roots resolved,same version,roots with dependencies,identical dependency names,mean overlap of names,root scored in both or neither,same answer on any low dependency,package versions in both,"of those, same score","analysed roots, rebuilt","analysed roots, pinned",analysed in both,"any low dependency, rebuilt","any low dependency, pinned","any vulnerable dependency, rebuilt","any vulnerable dependency, pinned"
+pypi,200,184,0.87,132,0.864,0.953,0.989,0.978,793,0.89,44,45,44,0.75,0.773,0.091,0.091
+npm,200,186,0.909,114,0.64,0.795,0.989,0.941,1768,0.939,43,51,43,0.953,0.977,0.256,0.233
+cargo,200,196,0.913,174,0.466,0.907,0.99,0.949,2823,0.918,53,50,49,1.0,1.0,0.408,0.449
+rubygems,200,189,0.968,129,0.767,0.964,0.968,0.968,1123,0.913,15,19,15,0.933,0.933,0.133,0.2
+go,60,59,0.932,38,0.947,0.973,0.966,0.932,519,0.811,15,15,15,1.0,1.0,0.8,0.8

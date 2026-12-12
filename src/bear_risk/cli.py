@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("command", choices=["run", "collect", "analyze", "scale", "snapshot", "compare"])
     p.add_argument("--as-of", default=date.today().isoformat(), help="date used to decide if a Scorecard is stale (YYYY-MM-DD)")
     p.add_argument("--no-lockfiles", action="store_true", help="skip the npm/uv resolution steps")
+    p.add_argument("--reselect", action="store_true", help="pick the roots again instead of using inputs/pilot-roots.csv")
     p.add_argument("--eco", action="append", help="snapshot: ecosystem to build, repeatable (default all five)")
     p.add_argument("--limit", type=int, help="snapshot: roots per ecosystem, spread evenly over the ranking")
     p.add_argument("--ranking", type=Path, help="snapshot: file with one package name per line, most downloaded first")
@@ -31,7 +32,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command in ("run", "collect"):
         from .collect import collect
 
-        collect()
+        collect(reselect=args.reselect)
         if not args.no_lockfiles:
             from .lockfile import collect_lockfiles, compare_with_depsdev
 

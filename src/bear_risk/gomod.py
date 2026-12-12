@@ -73,7 +73,9 @@ def resolve(module: str, version: str) -> list[tuple[str, str]] | None:
                 check=True,
             )
             deps = parse_list(listed.stdout, module)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        except subprocess.TimeoutExpired:
+            return None
+        except subprocess.CalledProcessError:
             deps = None
 
     CACHE.mkdir(parents=True, exist_ok=True)

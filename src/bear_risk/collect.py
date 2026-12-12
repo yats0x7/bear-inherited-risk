@@ -14,7 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import sources
-from .roots import Root, select_roots
+from .roots import PINNED, Root, pinned_roots, select_roots
 
 DATA = Path("data")
 WORKERS = 8
@@ -25,15 +25,22 @@ def _pmap(fn, items):
         return list(pool.map(fn, items))
 
 
-def collect(systems=("npm", "pypi")) -> None:
+def collect(systems=("npm", "pypi"), reselect: bool = False) -> None:
     DATA.mkdir(exist_ok=True)
 
     # 1. roots
-    log: list[dict] = []
     roots: list[Root] = []
-    for system in systems:
-        roots += select_roots(system, log)
-    pd.DataFrame(log).to_csv(DATA / "root_selection_log.csv", index=False)
+    if reselect or not PINNED.exists():
+        log: list[dict] = []
+        for system in systems:
+            roots += select_roots(system, log)
+            seen = [row for row in log if row["system"] == system]
+            missing = sum(row["reason"] == "graph error: not found" for row in seen)
+            print(f"{system}: walked {len(seen)} candidates, deps.dev had no graph for {missing}")
+        pd.DataFrame(log).to_csv(DATA / "root_selection_log.csv", index=False)
+    else:
+        for system in systems:
+            roots += pinned_roots(system)
     roots_df = pd.DataFrame([asdict(r) for r in roots])
     roots_df.to_csv(DATA / "roots.csv", index=False)
     print(f"roots: {len(roots)}")

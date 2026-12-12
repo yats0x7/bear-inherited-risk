@@ -106,3 +106,71 @@ def test_coverage_status_order():
     assert analyze.coverage_status("github.com/a/b", float("nan"), None) == "no scorecard"
     assert analyze.coverage_status("github.com/a/b", 7.0, 30) == "stale scorecard"
     assert analyze.coverage_status("github.com/a/b", 7.0, 3) == "fresh scorecard"
+
+
+def test_pinned_roots_keep_their_saved_version(tmp_path, monkeypatch):
+    from bear_risk import roots, sources
+
+    pins = tmp_path / "pilot-roots.csv"
+    pins.write_text("system,name,version,rank\nnpm,a,1.0.0,7\npypi,b,2.0.0,3\n")
+    monkeypatch.setattr(roots, "PINNED", pins)
+    asked = []
+
+    def graph(system, name, version):
+        asked.append((name, version))
+        return [sources.Node(name, version, 0, "SELF")] + [sources.Node(f"d{i}", "1", 1, "DIRECT") for i in range(3)], ""
+
+    monkeypatch.setattr(sources, "dependency_graph", graph)
+    monkeypatch.setattr(sources, "source_repo", lambda *a: ("github.com/x/a", "SLSA_ATTESTATION"))
+    monkeypatch.setattr(sources, "default_version", lambda *a: "9.9.9")
+
+    picked = roots.pinned_roots("npm")
+    assert [(r.name, r.version, r.rank, r.n_direct) for r in picked] == [("a", "1.0.0", 7, 3)]
+    assert asked == [("a", "1.0.0")]
+
+
+def test_scorecard_retries_under_the_spelling_deps_dev_has(monkeypatch):
+    from bear_risk.http import NotFound
+
+    api = {f"{sources.SCORECARD}/github.com/Owner/Repo": {"date": "2026-12-01", "score": 6.1, "checks": None}}
+    project = {"scorecard": {"date": "2026-08-24", "overallScore": 4.0, "repository": {"name": "github.com/Owner/Repo"}}}
+
+    def fetch(url, *args, **kwargs):
+        if url in api:
+            return api[url]
+        if url.startswith(sources.DEPSDEV + "/projects/"):
+            return project
+        raise NotFound(url)
+
+    monkeypatch.setattr(sources, "fetch_json", fetch)
+    card = sources.scorecard("github.com/owner/repo")
+    assert (card.date, card.score, card.checks) == ("2026-12-01", 6.1, {})
+
+    # nothing in the API under either spelling: fall back to deps.dev's copy
+    api.clear()
+    card = sources.scorecard("github.com/owner/repo")
+    assert (card.date, card.score) == ("2026-08-24", 4.0)
+
+
+def test_lockfile_summary_counts_roots_and_late_flaws():
+    members = pd.DataFrame(
+        [("pypi", "a", "p1", 1), ("pypi", "a", "p2", 2), ("pypi", "b", "p3", 1), ("npm", "c", "p4", 1)],
+        columns=["system", "root", "purl", "depth"],
+    )
+    hits = pd.DataFrame([("p1", "GHSA-1"), ("p2", "PYSEC-1"), ("p2", "GHSA-2")], columns=["purl", "vuln_id"])
+    vulns = pd.DataFrame(
+        [
+            ("GHSA-1", "['PYSEC-1']", False, "HIGH", "2026-03-01T00:00:00Z"),
+            ("PYSEC-1", "['GHSA-1']", False, "HIGH", "2026-03-02T00:00:00Z"),
+            ("GHSA-2", "[]", False, "LOW", "2025-01-01T00:00:00Z"),
+        ],
+        columns=["id", "aliases", "withdrawn", "severity", "published"],
+    )
+    then = pd.DataFrame(
+        [("pypi", "a", "2025-12-05"), ("pypi", "b", "2025-12-05"), ("npm", "c", "2025-12-05"), ("npm", "d", "2025-12-05")],
+        columns=["system", "root", "cutoff"],
+    )
+    table = vulnstats.lockfile_summary(members, hits, vulns, then)
+    assert table.loc["pypi"].tolist() == [2, 2, 1, 2, 1]
+    assert table.loc["npm"].tolist() == [2, 1, 0, 0, 0]
+    assert table.loc["all"].tolist() == [4, 3, 1, 2, 1]

@@ -22,6 +22,7 @@ MIN_INTERVAL = {
     "api.deps.dev": 0.05,
     "api.scorecard.dev": 0.1,
     "api.osv.dev": 0.1,
+    "index.rubygems.org": 0.05,
 }
 DEFAULT_INTERVAL = 0.2
 
@@ -66,7 +67,25 @@ def fetch_json(url: str, body: object | None = None, retries: int = 4) -> dict:
         if cached.get("__not_found__"):
             raise NotFound(url)
         return cached
+    data = _request(url, body, retries, path).json()
+    _store(path, data)
+    return data
 
+
+def fetch_text(url: str, retries: int = 4) -> str:
+    """Same cache and retries as fetch_json, for endpoints that return text."""
+    path = _cache_path("TEXT", url, None)
+    if path.exists():
+        cached = json.loads(path.read_text())
+        if cached.get("__not_found__"):
+            raise NotFound(url)
+        return cached["text"]
+    text = _request(url, None, retries, path).text
+    _store(path, {"text": text})
+    return text
+
+
+def _request(url: str, body: object | None, retries: int, path: Path) -> requests.Response:
     host = urlparse(url).netloc
     for attempt in range(retries + 1):
         _wait_turn(host)
@@ -88,9 +107,7 @@ def fetch_json(url: str, body: object | None = None, retries: int = 4) -> dict:
             time.sleep(float(resp.headers.get("Retry-After", 2**attempt)))
             continue
         resp.raise_for_status()
-        data = resp.json()
-        _store(path, data)
-        return data
+        return resp
     raise RuntimeError(f"gave up on {url}")
 
 

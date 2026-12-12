@@ -39,7 +39,8 @@ def default_version(system: str, name: str) -> str | None:
         return None
     versions = data.get("versions", [])
     for v in versions:
-        if v.get("isDefault") and not PRERELEASE.search(v["versionKey"]["version"]):
+        # Go tags do not follow the pre-release pattern (pseudo-versions have a dash)
+        if v.get("isDefault") and (system == "go" or not PRERELEASE.search(v["versionKey"]["version"])):
             return v["versionKey"]["version"]
     stable = [
         v for v in versions if not PRERELEASE.search(v["versionKey"]["version"]) and not v.get("isDeprecated")
@@ -112,8 +113,13 @@ def source_repo(system: str, name: str, version: str) -> tuple[str | None, str]:
         data = fetch_json(url)
     except NotFound:
         return None, ""
+    return repo_link(data)
+
+
+def repo_link(version: dict) -> tuple[str | None, str]:
+    """Pick the GitHub repo out of a deps.dev version record."""
     candidates = []
-    for rel in data.get("relatedProjects", []):
+    for rel in version.get("relatedProjects", []):
         pid = rel["projectKey"]["id"].lower()
         if rel.get("relationType") != "SOURCE_REPO" or not pid.startswith("github.com/"):
             continue
@@ -125,6 +131,28 @@ def source_repo(system: str, name: str, version: str) -> tuple[str | None, str]:
         return None, ""
     candidates.sort(key=lambda c: c[1] == "UNVERIFIED_METADATA")  # verified first
     return candidates[0]
+
+
+def repo_links(system: str, versions: list[tuple[str, str]], chunk: int = 2000) -> dict[tuple[str, str], str | None]:
+    """repo_link for many versions at once, through deps.dev's batch endpoint."""
+    out: dict[tuple[str, str], str | None] = {}
+    for start in range(0, len(versions), chunk):
+        batch = versions[start : start + chunk]
+        body = {
+            "requests": [
+                {"versionKey": {"system": system.upper(), "name": n, "version": v}} for n, v in batch
+            ]
+        }
+        while True:
+            data = fetch_json(f"{DEPSDEV}alpha/versionbatch", body=body)
+            for resp in data.get("responses", []):
+                key = resp["request"]["versionKey"]
+                out[(key["name"], key["version"])] = repo_link(resp.get("version", {}))[0]
+            token = data.get("nextPageToken")
+            if not token:
+                break
+            body = {**body, "pageToken": token}
+    return out
 
 
 # ---- Scorecard -------------------------------------------------------------
@@ -139,12 +167,35 @@ class Scorecard:
 
 
 def scorecard(repo: str) -> Scorecard | None:
-    try:
-        data = fetch_json(f"{SCORECARD}/{repo}")
-    except NotFound:
-        return None
+    """Scorecard result for a repo like 'github.com/owner/name'.
+
+    The Scorecard API is case sensitive and deps.dev hands out lower-cased
+    repo names, so a miss is retried under the spelling in deps.dev's
+    project record. If the API still has nothing, deps.dev's own copy of
+    the result is used. That copy can be months old, the date says so.
+    """
+    data = _scorecard_api(repo)
+    if data is None:
+        try:
+            project = fetch_json(f"{DEPSDEV}/projects/{_pkg(repo)}")
+        except NotFound:
+            return None
+        copy = project.get("scorecard")
+        if not copy:
+            return None
+        name = copy.get("repository", {}).get("name", repo)
+        data = _scorecard_api(name) if name != repo else None
+        if data is None:
+            data = {"date": copy["date"], "score": copy["overallScore"], "checks": copy.get("checks", [])}
     checks = {c["name"]: c["score"] for c in data.get("checks", [])}
     return Scorecard(repo, data["date"], data["score"], checks)
+
+
+def _scorecard_api(repo: str) -> dict | None:
+    try:
+        return fetch_json(f"{SCORECARD}/{repo}")
+    except NotFound:
+        return None
 
 
 # ---- OSV -------------------------------------------------------------------

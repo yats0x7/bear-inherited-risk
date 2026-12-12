@@ -1,4 +1,4 @@
 system,dep repos,reached by 2+ roots,reached by 3+ roots,max roots reached by one repo,shared repos scoring below 5,roots reached by those low shared repos
 npm,42,7,1,3,7,3
-pypi,51,23,11,6,2,4
-all,93,30,12,6,9,7
+pypi,51,23,11,6,4,4
+all,93,30,12,6,11,7

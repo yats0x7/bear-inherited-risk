@@ -1,4 +1,4 @@
 system,roots,median own score,roots scoring 7+,...of which inherit at least one repo below 5,median share of dep repos below 5,roots where some dep repo scores lower than the root
-npm,10,5.3,1,1,1.0,6
-pypi,10,6.8,4,2,0.04,9
-all,20,5.85,5,3,0.33,15
+npm,10,5.3,1,1,0.75,7
+pypi,10,6.8,4,2,0.08,9
+all,20,5.8,5,3,0.33,16

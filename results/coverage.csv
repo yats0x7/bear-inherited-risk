@@ -1,4 +1,4 @@
 system,fresh scorecard,stale scorecard,no scorecard,all,link: PYPI_PUBLISH_ATTESTATION,link: SLSA_ATTESTATION,link: UNVERIFIED_METADATA,link: all
-npm,28,9,8,45,0,4,41,45
-pypi,35,2,16,53,38,0,15,53
-all,63,11,24,98,38,4,56,98
+npm,33,9,3,45,0,4,41,45
+pypi,36,4,13,53,38,0,15,53
+all,69,13,16,98,38,4,56,98

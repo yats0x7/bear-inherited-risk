@@ -226,9 +226,17 @@ def check_table(ecos: dict[str, dict], checks: list[str]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def scale() -> None:
-    index, ecos = load_snapshot()
-    RESULTS.mkdir(exist_ok=True)
+def scale(local: Path | None = None) -> None:
+    """Tables for the pinned snapshot, or for one built by `bear-risk snapshot`."""
+    if local:
+        from .snapshot import load_local
+
+        index, ecos = load_local(local)
+        results, origin = local / "results", str(local)
+    else:
+        index, ecos = load_snapshot()
+        results, origin = RESULTS, SOURCE.rsplit("/", 1)[0] + "/"
+    results.mkdir(exist_ok=True)
     tables = {
         "scale_headline": headline(ecos),
         "scale_coverage": coverage(ecos),
@@ -236,13 +244,13 @@ def scale() -> None:
         "scale_checks": check_table(ecos, index["checks"]),
     }
     for name, df in tables.items():
-        df.to_csv(RESULTS / f"{name}.csv", index=False)
+        df.to_csv(results / f"{name}.csv", index=False)
 
     collected = index["snapshot"]["collected"][:10]
-    parts = [f"# At scale\n\nSnapshot collected {collected}, from {SOURCE.rsplit('/', 1)[0]}/\n"]
+    parts = [f"# At scale\n\nSnapshot collected {collected}, from {origin}\n"]
     for name, df in tables.items():
         if name == "scale_checks":
             continue  # 90 rows, read the csv
         parts.append(f"## {name}\n\n{df.to_markdown(index=False)}\n")
-    (RESULTS / "scale_summary.md").write_text("\n".join(parts))
+    (results / "scale_summary.md").write_text("\n".join(parts))
     print(tables["scale_headline"][["ecosystem", "band", "roots", "any low dependency", "low share median"]].to_string(index=False))

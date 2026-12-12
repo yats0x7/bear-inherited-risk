@@ -26,8 +26,13 @@ used for the lockfile step, and Docker only for the Syft and GUAC demos.
 ```sh
 uv run bear-risk run --as-of 2026-12-05   # the 20-root pilot
 uv run bear-risk scale                    # the same tables on 5 ecosystems
+uv run bear-risk snapshot --limit 200     # rebuild part of that snapshot
+uv run bear-risk compare                  # and check it against the original
 uv run pytest
 ```
+
+`snapshot` needs `go` for the Go part. Without it, name the ecosystems you
+want: `--eco pypi --eco npm`.
 
 The first run takes a couple of minutes. Every API response is cached in
 `.cache/`, so later runs are fast and make no network calls. Delete `.cache/`
@@ -57,6 +62,9 @@ uv run python -m bear_risk.guacdemo --as-of 2026-12-05   # needs a GUAC server, 
    package metadata, and funding links like `github.com/sponsors/...` are
    dropped.
 4. **Score repos.** api.scorecard.dev, keeping the scan date of each result.
+   The API is case sensitive, so a miss is retried under the spelling in
+   deps.dev's project record. If the API still has nothing, deps.dev's own
+   copy of the result is used. The copies I got are from 2026-08-24.
 5. **Known vulnerabilities.** OSV `querybatch`, then `/v1/vulns/{id}`.
    GHSA and PYSEC copies of the same bug are merged through their aliases
    before counting (`vulnstats.py`).
@@ -77,15 +85,19 @@ because the published results should only be aggregates. More on that under
 Small sample, so treat these as things to check at scale, not findings.
 
 **Coverage is the first problem.** Leaving out dependencies that live in
-the root's own repo, there are 98 dependency versions. 63 had a fresh Scorecard, 11 had one older
-than 14 days, and 24 had none. 4 of the 20 roots had no Scorecard either.
+the root's own repo, there are 98 dependency versions. 69 had a fresh Scorecard, 13 had one older
+than 14 days, and 16 had none. 3 of the 20 roots had no Scorecard either.
 Some gaps are moved repos: the Scorecard API only knows `starlette` under its
-old `encode/` owner. Only 42 of the 98 repo links were backed by an
+old `encode/` owner. Some were my own bug. The API is case sensitive and
+deps.dev hands out lower-cased repo names, so `Kludex/uvicorn` style names
+came back as "not found" until the rebuild described under "At scale"
+showed scores I was missing. That hid 6 of 107 repos. 2 more have no result
+in the API today but do in deps.dev's older copy. Only 42 of the 98 repo links were backed by an
 attestation. The rest come from metadata anyone can type.
 
 **Some checks are mostly missing.** The API results for most repos have no
 `Vulnerabilities`, `CI-Tests`, `Contributors` or `Dependency-Update-Tool`
-check. Only 5 of 71 dependency repos had them, so Scorecard's own
+check. Only 5 of 78 dependency repos had them, so Scorecard's own
 Vulnerabilities check can't stand in for OSV here.
 
 **Q1, which checks fail most.** "Failing" means a check score below 5.
@@ -93,11 +105,11 @@ Inconclusive (-1) results are left out.
 
 | check | npm deps | PyPI deps |
 |---|---|---|
-| Code-Review | 86% | 34% |
-| Maintained | 77% | 14% |
-| Branch-Protection | 96% | 70% |
-| Pinned-Dependencies | 82% | 53% |
-| Security-Policy | 51% | 36% |
+| Code-Review | 85% | 37% |
+| Maintained | 77% | 15% |
+| Branch-Protection | 96% | 73% |
+| Pinned-Dependencies | 80% | 54% |
+| Security-Policy | 49% | 38% |
 
 npm dependency repos fail a lot more often than PyPI ones. Part of that is
 what npm trees look like: lots of tiny single-maintainer packages that are
@@ -106,7 +118,7 @@ unreviewed. Low here means "the practice isn't visible", not "this package is
 dangerous". Full table: `results/q1_check_failures.csv`.
 
 **Q2, hidden dependency risk.** 5 roots scored 7 or more themselves, and 3 of
-those pull in at least one repo scoring below 5. In all 15 roots that have
+those pull in at least one repo scoring below 5. In all 16 roots that have
 both their own Scorecard and scored dependencies, at least one dependency
 repo scores lower than the root.
 
@@ -122,15 +134,15 @@ Known vulnerabilities track time much more than depth:
 
 **Q3, shared weak points.** In the PyPI sample 11 dependency repos are
 reached by 3 or more of the 10 roots, one of them by 6. Across both
-ecosystems 9 repos that score below 5 are shared by 2+ roots, and between
+ecosystems 11 repos that score below 5 are shared by 2+ roots, and between
 them they reach 7 of the 20 roots. I left the names out of the results on
 purpose.
 
-**Thresholds matter a lot.** With the overall score, 37% to 61% of dependency
+**Thresholds matter a lot.** With the overall score, 37% to 62% of dependency
 repos count as low depending on the cut-off (4, 5 or 6). With "any check
 below the cut-off" every repo is low, which tells you nothing. Using only the
 four practices Zahan et al. linked to fewer vulnerabilities (Maintained,
-Code-Review, Branch-Protection, Security-Policy) gives 80% to 94%. See
+Code-Review, Branch-Protection, Security-Policy) gives 81% to 94%. See
 `results/thresholds.csv`.
 
 **deps.dev vs real resolvers.** For all 10 npm roots, deps.dev and
@@ -181,7 +193,7 @@ What the pilot got right, and what it missed:
   repos have a `Vulnerabilities` result, and `CI-Tests` and `Contributors`
   are rarer still (`results/scale_checks.csv`).
 - The pilot's 20 famous roots made things look better than they are, as its
-  limitations guessed. `Maintained` fails for 14% of PyPI dependency repos
+  limitations guessed. `Maintained` fails for 15% of PyPI dependency repos
   in the pilot and 47% here.
 - "Fresh installs have no known vulnerabilities" does not survive. It was
   true for 20 roots. Here 3% of PyPI roots and 13% of npm roots resolve to
@@ -197,19 +209,85 @@ What the pilot got right, and what it missed:
 The snapshot has no Scorecard scan dates and no provenance for repo links,
 so stale scores and attested links are still pilot-only. So is depth.
 
+### Rebuilding the snapshot
+
+The snapshot above was collected on a cluster with the package managers
+themselves, by code that isn't in this repo. `bear-risk snapshot` is a
+second collector that needs only public sources and writes the same file
+format. For each root it takes the newest release from deps.dev, resolves
+the dependency list, drops what lives in the root's own repo, and looks up
+the repo link, the Scorecard and the OSV advisories for every package
+version.
+
+The dependency list is the hard part and it differs by ecosystem:
+
+- deps.dev's resolved graph covers three of them: npm, PyPI, crates.io.
+- deps.dev doesn't resolve gems. `gems.py` reads the RubyGems compact index
+  and gives each dependency the newest release that fits every requirement
+  on it. It doesn't backtrack like bundler and it ignores Ruby version
+  limits.
+- deps.dev has no Go graphs. `gomod.py` runs `go get` and `go list -deps` in
+  a throwaway module, fixed to linux/amd64. Reading go.mod would overcount:
+  gin's go.mod names 34 modules and 18 of them get built.
+
+Roots default to the ones in the pinned snapshot, so the two can be compared
+package by package. `--ranking` takes any list of names instead. The PyPI
+and npm ranks in the snapshot are the two ranking files in `inputs/`.
+
+`bear-risk compare` puts a rebuilt snapshot next to the pinned one. This run
+is 200 roots per ecosystem and 60 for Go, every k-th root down the ranking,
+built on 2026-12-12. That is six days after the pinned snapshot.
+
+| | PyPI | npm | crates.io | RubyGems | Go |
+|---|---|---|---|---|---|
+| roots resolved | 184 of 200 | 186 of 200 | 108 of 200 | 189 of 200 | 59 of 60 |
+| same release as the snapshot | 87% | 91% | 96% | 97% | 93% |
+| identical dependency names | 90% | 78% | 26% | 84% | 97% |
+| mean overlap of dependency names | 97% | 88% | 62% | 98% | 98% |
+| same score, package versions in both | 89% | 94% | 91% | 91% | 81% |
+| has a dependency below 5, rebuilt | 75% | 95% | 98% | 93% | 100% |
+| same roots in the snapshot | 76% | 98% | 100% | 89% | 100% |
+| has a vulnerable dependency, rebuilt | 9% | 26% | 62% | 13% | 80% |
+| same roots in the snapshot | 9% | 22% | 49% | 16% | 80% |
+
+The last four rows only count roots that pass the rule from the top of this
+section. That is 15 to 51 roots per ecosystem, so a few points either way
+is noise. The full table is `results/snapshot_compare.csv`.
+
+- Go and RubyGems come out close to the real tools, PyPI too.
+- npm is further off. npm's own lockfile includes peer dependencies and the
+  optional per-platform packages, and deps.dev leaves those out.
+- crates.io does not work this way. deps.dev returned an error and no graph
+  for 92 of the 200 crates, and where it had a graph it shares only 62% of
+  names with cargo's list. This needs cargo itself, the way Go needed go.
+  I haven't written that part.
+- Some scores differ. Scorecard scanned again on 2026-12-07, between the
+  two collections.
+- The comparison also found a bug in my pilot, the case-sensitive Scorecard
+  lookup described under "What came out".
+
+A full rebuild is the same command without `--limit`. I haven't run one.
+The sample took minutes, but the 60 Go roots alone downloaded 3.9 GB of
+modules, so the full Go list is a job for a cluster.
+
 ## Limitations
 
 - The pilot is 20 roots, all near the top of the download charts. The
   bigger snapshot shows it understates inherited risk.
-- The code that collected the 5-ecosystem snapshot is not in this repo yet,
-  so that part can be re-analysed here but not re-collected. The snapshot
+- The code that collected the pinned 5-ecosystem snapshot is not in this
+  repo. `bear-risk snapshot` is a separate collector that has only been run
+  on a sample, and its crates.io trees don't match cargo's. The snapshot
   files are pinned by hash in `inputs/depstudy-snapshot.json`.
+- The gem resolver is greedy. Where bundler would backtrack it can pick a
+  different release or give up.
+- A Scorecard filed under a differently-cased name is only found when
+  deps.dev has a project record for the repo.
 - crates.io dependency lists include build-time dependencies.
 - Scorecard's BigQuery dataset is gone since the move off GCP, so this uses
   the REST API one repo at a time. The weekly scan only reaches part of the
-  listed repos, and some results here are over a month old.
+  listed repos, and some results here are over three months old.
 - deps.dev PyPI graphs drop dependencies behind environment markers, and
-  deps.dev has no Go graphs, so Go is left out.
+  deps.dev has no Go graphs, so the pilot leaves Go out.
 - Repo links come from deps.dev. 56 of 98 are unverified metadata and some
   will be wrong.
 - Scorecard is a heuristic about visible practices. It says nothing about
@@ -260,6 +338,9 @@ src/bear_risk/
   vulnstats.py       alias-aware OSV counting
   analyze.py         aggregate tables into results/
   scale.py           the same tables on the 5-ecosystem snapshot
+  snapshot.py        rebuild that snapshot from public sources, compare
+  gems.py            RubyGems resolver
+  gomod.py           Go resolver, runs the go tool
   syftcheck.py       Syft demo
   guacdemo.py        GUAC demo
 results/             aggregate output, committed

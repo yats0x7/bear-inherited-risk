@@ -5,8 +5,9 @@
     uv run bear-risk compare                   # against the pinned snapshot
 
 For each root: newest release, resolved dependency list, source repo,
-Scorecard and OSV count. npm, PyPI and crates.io trees come from deps.dev,
-RubyGems from gems.py and Go from the go tool (gomod.py).
+Scorecard and OSV count. npm and PyPI trees come from deps.dev, RubyGems
+from gems.py, Go from the go tool (gomod.py) and crates.io from cargo
+(cargo.py).
 
 Roots default to the ones in the pinned snapshot, so both can be compared
 package by package. --ranking takes a file with one name per line instead.
@@ -23,7 +24,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import gems, gomod, sources
+from . import cargo, gems, gomod, sources
 from .http import fetch_json
 from .scale import MIN_DEPS, NAME, REPO, SCORE, VERSION, VULNS, WELL, analysed_roots, load_snapshot
 from .analyze import LOW, RESULTS
@@ -95,6 +96,8 @@ def resolve(eco: str, name: str) -> tuple[str, list[tuple[str, str]]] | None:
         deps = gomod.resolve(name, version)
     elif eco == "rubygems":
         deps = gems.resolve(name, version)
+    elif eco == "cargo" and cargo.available():
+        deps = cargo.resolve(name, version)
     else:
         nodes, error = sources.dependency_graph(eco, name, version)
         deps = None if error or not nodes else [(n.name, n.version) for n in nodes if n.depth > 0]
@@ -148,7 +151,7 @@ def check_string(checks: dict[str, int]) -> str:
 
 
 def build(eco: str, roots: list[tuple[str, int]]) -> dict:
-    with ThreadPoolExecutor(4 if eco == "go" else WORKERS) as pool:
+    with ThreadPoolExecutor(4 if eco in ("go", "cargo") else WORKERS) as pool:
         resolved = list(pool.map(lambda r: resolve(eco, r[0]), roots))
     trees = [(name, rank, *res) for (name, rank), res in zip(roots, resolved) if res]
     print(f"{eco}: resolved {len(trees)} of {len(roots)} roots")
@@ -189,6 +192,8 @@ def build(eco: str, roots: list[tuple[str, int]]) -> dict:
 def snapshot(ecos: list[str], limit: int | None = None, ranking: Path | None = None, out: Path = OUT) -> None:
     if "go" in ecos and not gomod.available():
         raise SystemExit("go is not installed, leave it out with --eco")
+    if "cargo" in ecos and not cargo.available():
+        print("cargo is not installed: crates.io trees will come from deps.dev, which fails for about half the crates")
     if ranking and len(ecos) != 1:
         raise SystemExit("--ranking needs exactly one --eco")
     pinned = None if ranking else load_snapshot()[1]
@@ -202,7 +207,7 @@ def snapshot(ecos: list[str], limit: int | None = None, ranking: Path | None = N
     index = {
         "snapshot": {
             "collected": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "dependencies_from": "deps.dev (npm, pypi, cargo), RubyGems compact index, go list",
+            "dependencies_from": "deps.dev (npm, pypi), RubyGems compact index, go list, cargo tree",
             "sample": f"{limit} per ecosystem" if limit else "all",
         },
         "checks": list(CHECKS),

@@ -1,4 +1,4 @@
-from bear_risk import gems, gomod, snapshot, sources
+from bear_risk import cargo, gems, gomod, snapshot, sources
 
 
 def test_gem_requirements():
@@ -61,6 +61,19 @@ def test_go_list_output():
         ("github.com/b/c", "v2.0.0+incompatible"),
         ("golang.org/x/sys", "v0.41.0"),
     ]
+
+
+def test_cargo_tree_output():
+    out = (
+        "probe v0.0.0 (/tmp/x)\n"
+        "clap v4.6.10\n"
+        "anstream v1.0.1\n"
+        "syn v2.0.119 (proc-macro)\n"
+        "anstream v1.0.1 (*)\n"
+        "[build-dependencies]\n"
+        "autocfg v1.5.1\n"
+    )
+    assert cargo.parse_tree(out, "clap") == [("anstream", "1.0.1"), ("autocfg", "1.5.1"), ("syn", "2.0.119")]
 
 
 def test_go_resolve_reads_its_cache(tmp_path, monkeypatch):

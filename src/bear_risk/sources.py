@@ -186,8 +186,9 @@ def scorecard(repo: str) -> Scorecard | None:
         name = copy.get("repository", {}).get("name", repo)
         data = _scorecard_api(name) if name != repo else None
         if data is None:
-            data = {"date": copy["date"], "score": copy["overallScore"], "checks": copy.get("checks", [])}
-    checks = {c["name"]: c["score"] for c in data.get("checks", [])}
+            data = {"date": copy["date"], "score": copy["overallScore"], "checks": copy.get("checks")}
+    # some results carry "checks": null
+    checks = {c["name"]: c["score"] for c in data.get("checks") or []}
     return Scorecard(repo, data["date"], data["score"], checks)
 
 

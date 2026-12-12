@@ -31,8 +31,8 @@ uv run bear-risk compare                  # and check it against the original
 uv run pytest
 ```
 
-`snapshot` needs `go` for the Go part. Without it, name the ecosystems you
-want: `--eco pypi --eco npm`.
+`snapshot` needs `go` and `cargo` for the Go and crates.io parts. Without
+them, name the ecosystems you want: `--eco pypi --eco npm`.
 
 The first run takes a couple of minutes. Every API response is cached in
 `.cache/`, so later runs are fast and make no network calls. Delete `.cache/`
@@ -221,7 +221,7 @@ version.
 
 The dependency list is the hard part and it differs by ecosystem:
 
-- deps.dev's resolved graph covers three of them: npm, PyPI, crates.io.
+- npm and PyPI use deps.dev's resolved graph.
 - deps.dev doesn't resolve gems. `gems.py` reads the RubyGems compact index
   and gives each dependency the newest release that fits every requirement
   on it. It doesn't backtrack like bundler and it ignores Ruby version
@@ -229,10 +229,16 @@ The dependency list is the hard part and it differs by ecosystem:
 - deps.dev has no Go graphs. `gomod.py` runs `go get` and `go list -deps` in
   a throwaway module, fixed to linux/amd64. Reading go.mod would overcount:
   gin's go.mod names 34 modules and 18 of them get built.
+- deps.dev has crates.io graphs, but it returned an error and no graph for
+  92 of 200 crates I tried, and the rest disagreed with cargo. `cargo.py`
+  makes a throwaway package that depends on the one crate and reads
+  `cargo tree` for linux/amd64, without dev dependencies.
 
 Roots default to the ones in the pinned snapshot, so the two can be compared
 package by package. `--ranking` takes any list of names instead. The PyPI
-and npm ranks in the snapshot are the two ranking files in `inputs/`.
+and npm ranks in the snapshot are the two ranking files in `inputs/`. The
+other three follow packages.ecosyste.ms: total downloads for crates.io and
+RubyGems, number of dependent repos for Go, which has no download counts.
 
 `bear-risk compare` puts a rebuilt snapshot next to the pinned one. This run
 is 200 roots per ecosystem and 60 for Go, every k-th root down the ranking,
@@ -240,35 +246,36 @@ built on 2026-12-12. That is six days after the pinned snapshot.
 
 | | PyPI | npm | crates.io | RubyGems | Go |
 |---|---|---|---|---|---|
-| roots resolved | 184 of 200 | 186 of 200 | 108 of 200 | 189 of 200 | 59 of 60 |
-| same release as the snapshot | 87% | 91% | 96% | 97% | 93% |
-| identical dependency names | 90% | 78% | 26% | 84% | 97% |
-| mean overlap of dependency names | 97% | 88% | 62% | 98% | 98% |
-| same score, package versions in both | 89% | 94% | 91% | 91% | 81% |
-| has a dependency below 5, rebuilt | 75% | 95% | 98% | 93% | 100% |
+| roots resolved | 184 of 200 | 186 of 200 | 196 of 200 | 189 of 200 | 59 of 60 |
+| same release as the snapshot | 87% | 91% | 91% | 97% | 93% |
+| identical dependency names | 90% | 78% | 53% | 84% | 97% |
+| mean overlap of dependency names | 97% | 88% | 92% | 98% | 98% |
+| same score, package versions in both | 89% | 94% | 92% | 91% | 81% |
+| has a dependency below 5, rebuilt | 75% | 95% | 100% | 93% | 100% |
 | same roots in the snapshot | 76% | 98% | 100% | 89% | 100% |
-| has a vulnerable dependency, rebuilt | 9% | 26% | 62% | 13% | 80% |
-| same roots in the snapshot | 9% | 22% | 49% | 16% | 80% |
+| has a vulnerable dependency, rebuilt | 9% | 26% | 45% | 13% | 80% |
+| same roots in the snapshot | 9% | 22% | 46% | 16% | 80% |
 
 The last four rows only count roots that pass the rule from the top of this
-section. That is 15 to 51 roots per ecosystem, so a few points either way
+section. That is 15 to 53 roots per ecosystem, so a few points either way
 is noise. The full table is `results/snapshot_compare.csv`.
 
 - Go and RubyGems come out close to the real tools, PyPI too.
 - npm is further off. npm's own lockfile includes peer dependencies and the
   optional per-platform packages, and deps.dev leaves those out.
-- crates.io does not work this way. deps.dev returned an error and no graph
-  for 92 of the 200 crates, and where it had a graph it shares only 62% of
-  names with cargo's list. This needs cargo itself, the way Go needed go.
-  I haven't written that part.
+- crates.io agrees on the answers but only half the trees are identical.
+  Where they differ the snapshot usually has a few more crates. I don't
+  know why yet. Features switched on by other crates resolved in the same
+  cargo run would do it.
 - Some scores differ. Scorecard scanned again on 2026-12-07, between the
   two collections.
 - The comparison also found a bug in my pilot, the case-sensitive Scorecard
   lookup described under "What came out".
 
 A full rebuild is the same command without `--limit`. I haven't run one.
-The sample took minutes, but the 60 Go roots alone downloaded 3.9 GB of
-modules, so the full Go list is a job for a cluster.
+The sample took under an hour, but the 60 Go roots downloaded 3.9 GB of
+modules and the 200 crates 2.9 GB, so the full lists are a job for a
+cluster.
 
 ## Limitations
 
@@ -276,8 +283,8 @@ modules, so the full Go list is a job for a cluster.
   bigger snapshot shows it understates inherited risk.
 - The code that collected the pinned 5-ecosystem snapshot is not in this
   repo. `bear-risk snapshot` is a separate collector that has only been run
-  on a sample, and its crates.io trees don't match cargo's. The snapshot
-  files are pinned by hash in `inputs/depstudy-snapshot.json`.
+  on a sample. The snapshot files are pinned by hash in
+  `inputs/depstudy-snapshot.json`.
 - The gem resolver is greedy. Where bundler would backtrack it can pick a
   different release or give up.
 - A Scorecard filed under a differently-cased name is only found when
@@ -341,6 +348,7 @@ src/bear_risk/
   snapshot.py        rebuild that snapshot from public sources, compare
   gems.py            RubyGems resolver
   gomod.py           Go resolver, runs the go tool
+  cargo.py           crates.io resolver, runs cargo
   syftcheck.py       Syft demo
   guacdemo.py        GUAC demo
 results/             aggregate output, committed

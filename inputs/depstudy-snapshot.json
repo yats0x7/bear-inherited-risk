@@ -1,0 +1,12 @@
+{
+  "source": "https://depstudy.airis.org.in/out",
+  "collected": "2026-12-06",
+  "files": {
+    "index.json": "223268e7462f0b9ba0a3488bd73eb1b9d23167daf5b59b625befddaf1e30c6be",
+    "eco-pypi.json.gz": "1789dae03096175f31d5dc6455cae996ce4aa7e56eb30bc3a824adcb55acaa30",
+    "eco-npm.json.gz": "7efa97c4845bcb06ad4a6cdeede3c79f084e10897fd992d0bb3f202ca6cff2d6",
+    "eco-cargo.json.gz": "669fba019eebfa545b69913df892cee7b0caba17bdda7705751a1ea37c4e29c4",
+    "eco-rubygems.json.gz": "a4fc30c4eb98c6c54d74f9bfd7c3e7c644057ed665605ada97440d41679c44b9",
+    "eco-go.json.gz": "57c38941bd108e47c4c523d47488977d72c5d407f7c6746f7eb11bb538da2acb"
+  }
+}

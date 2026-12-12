@@ -11,9 +11,12 @@ dependency trees, and compares each package's own OpenSSF Scorecard with the
 repos it pulls in. It also asks OSV about known vulnerabilities twice. Once
 for a fresh install, once for a lockfile that is a year old.
 
-This is a weekend-sized pilot. 20 roots is too few to say much about whole
-ecosystems. I wanted to find out where the data holds up and where it falls
-apart before anyone builds the full study on top of it.
+There are two parts. The pilot is 20 roots, small enough to check every
+number by hand, and it is where I found out which data holds up and which
+falls apart. The second part reruns the same tables on a much bigger
+snapshot: five ecosystems, about 10,000 sampled packages each. That snapshot
+also feeds an explorer where you can look up one package and see what sits
+under it: https://depstudy.airis.org.in/
 
 ## Run it
 
@@ -21,7 +24,8 @@ Needs Python 3.12+, [uv](https://docs.astral.sh/uv/) and npm. npm is only
 used for the lockfile step, and Docker only for the Syft and GUAC demos.
 
 ```sh
-uv run bear-risk run --as-of 2026-12-05
+uv run bear-risk run --as-of 2026-12-05   # the 20-root pilot
+uv run bear-risk scale                    # the same tables on 5 ecosystems
 uv run pytest
 ```
 
@@ -143,11 +147,64 @@ GraphQL. GUAC finds affected packages at depths 1 to 3, see
 v1.1.0 doesn't accept CycloneDX 1.7, which current Syft writes by default,
 so the demo asks Syft for 1.5.
 
+## At scale (5 ecosystems)
+
+`bear-risk scale` reads the snapshot behind the explorer, collected
+2026-12-06. For each of PyPI, npm, crates.io, RubyGems and Go, about 10,000
+packages were sampled across popularity tiers and resolved with the real
+package manager, then matched to Scorecard and OSV. A root counts if it has
+a Scorecard and at least 5 dependencies outside its own repo, one root per
+repo. The numbers below are for the most downloaded tier. The other tiers
+are in `results/scale_headline.csv`.
+
+| | PyPI | npm | crates.io | RubyGems | Go |
+|---|---|---|---|---|---|
+| roots | 1,699 | 1,623 | 1,465 | 1,288 | 2,251 |
+| has at least one dependency below 5 | 78% | 98% | 97% | 97% | 99% |
+| same, for roots scoring 7+ | 76% | 93% | 100% | 87% | 99% |
+| median share of a root's dependencies below 5 | 17% | 75% | 42% | 60% | 51% |
+| dependency packages with a Scorecard | 70% | 82% | 66% | 58% | 90% |
+| has a dependency with a known vulnerability | 3% | 13% | 20% | 10% | 83% |
+
+What the pilot got right, and what it missed:
+
+- "Has at least one low dependency" is nearly useless outside PyPI. It sits
+  at 97% or more, so it can't tell ecosystems or projects apart. The share
+  of dependencies that are low can: 17% for PyPI against 75% for npm.
+- A good score of your own says little about what you pull in. Roots at 7+
+  inherit a low dependency almost as often as everyone else.
+- The threshold problem is the same everywhere. With a cut-off of 4, 37% of
+  PyPI dependency repos count as low. With 6 it's 77%. For npm that's 69%
+  and 91%. "Any check below the cut-off" flags 100% of repos in all five
+  ecosystems (`results/scale_thresholds.csv`).
+- The missing checks are missing at scale too. Only 2% to 5% of dependency
+  repos have a `Vulnerabilities` result, and `CI-Tests` and `Contributors`
+  are rarer still (`results/scale_checks.csv`).
+- The pilot's 20 famous roots made things look better than they are, as its
+  limitations guessed. `Maintained` fails for 14% of PyPI dependency repos
+  in the pilot and 47% here.
+- "Fresh installs have no known vulnerabilities" does not survive. It was
+  true for 20 roots. Here 3% of PyPI roots and 13% of npm roots resolve to
+  at least one affected version today.
+- Go stands out at 83%. Go picks the oldest version that satisfies every
+  requirement instead of the newest, so a Go build behaves like an old
+  lockfile by design. That fits the pilot's lockfile result, but I haven't
+  tested it directly.
+- Known vulnerabilities climb as packages get less popular: 20% of the most
+  downloaded crates.io roots against 63% in the deep tail. The share of low
+  dependencies barely moves across tiers.
+
+The snapshot has no Scorecard scan dates and no provenance for repo links,
+so stale scores and attested links are still pilot-only. So is depth.
+
 ## Limitations
 
-- 20 roots, all near the top of the download charts. Popular packages are
-  probably better kept than the median package, so this likely understates
-  inherited risk.
+- The pilot is 20 roots, all near the top of the download charts. The
+  bigger snapshot shows it understates inherited risk.
+- The code that collected the 5-ecosystem snapshot is not in this repo yet,
+  so that part can be re-analysed here but not re-collected. The snapshot
+  files are pinned by hash in `inputs/depstudy-snapshot.json`.
+- crates.io dependency lists include build-time dependencies.
 - Scorecard's BigQuery dataset is gone since the move off GCP, so this uses
   the REST API one repo at a time. The weekly scan only reaches part of the
   listed repos, and some results here are over a month old.
@@ -185,10 +242,15 @@ maintainers. The tables only count things. Package and repo names stay in
 the local `data/` folder. Only vulnerabilities already public in OSV are
 used.
 
+The explorer is different on purpose: it lets you look up a package by
+name, because that is what a maintainer checking their own project needs.
+Whether it should also list the most-shared weak packages by name is one of
+the open questions above, and I haven't settled it.
+
 ## Layout
 
 ```
-inputs/              pinned download rankings used to pick roots
+inputs/              pinned download rankings and snapshot hashes
 src/bear_risk/
   http.py            cached, rate-limited HTTP
   sources.py         deps.dev, Scorecard API, OSV
@@ -197,6 +259,7 @@ src/bear_risk/
   lockfile.py        npm/uv resolution, year-old lockfiles, cross-check
   vulnstats.py       alias-aware OSV counting
   analyze.py         aggregate tables into results/
+  scale.py           the same tables on the 5-ecosystem snapshot
   syftcheck.py       Syft demo
   guacdemo.py        GUAC demo
 results/             aggregate output, committed

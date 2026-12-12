@@ -1,6 +1,7 @@
 """bear-risk run      fetch (cached) data, then write results/
 bear-risk collect  only fetch data into data/
 bear-risk analyze  only rebuild results/ from data/
+bear-risk scale    rerun the aggregate tables on the 5-ecosystem snapshot
 
 collect also resolves every root with npm/uv twice: as a lockfile from a year
 before --as-of, and as of today to cross-check deps.dev. Skip that with
@@ -15,7 +16,7 @@ from datetime import date
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="bear-risk", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["run", "collect", "analyze"])
+    p.add_argument("command", choices=["run", "collect", "analyze", "scale"])
     p.add_argument("--as-of", default=date.today().isoformat(), help="date used to decide if a Scorecard is stale (YYYY-MM-DD)")
     p.add_argument("--no-lockfiles", action="store_true", help="skip the npm/uv resolution steps")
     args = p.parse_args(argv)
@@ -33,6 +34,10 @@ def main(argv: list[str] | None = None) -> None:
         from .analyze import analyze
 
         analyze(as_of=args.as_of)
+    if args.command == "scale":
+        from .scale import scale
+
+        scale()
 
 
 if __name__ == "__main__":

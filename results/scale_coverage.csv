@@ -1,0 +1,6 @@
+ecosystem,dependency packages,scored,no scorecard,no repo link,scored share
+pypi,2361,1659,567,135,0.703
+npm,6102,5021,1004,77,0.823
+cargo,3061,2008,995,58,0.656
+rubygems,2328,1348,875,105,0.579
+go,5554,5021,490,43,0.904

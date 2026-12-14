@@ -21,6 +21,16 @@ Snapshot collected 2026-12-06, from https://depstudy.airis.org.in/
 | go          | mid    |    1899 |                0.994 |    0.99  |     0.997 |                 100 |                          1     |                     0.267 |                       0.821 |          0.429 |              0.548 |          0.692 |
 | go          | deep   |    1187 |                0.992 |    0.985 |     0.995 |                  33 |                          1     |                     0.24  |                       0.829 |          0.429 |              0.571 |          0.722 |
 
+## scale_own_vs_inherited
+
+| ecosystem   |   roots |   rank correlation |   roots scoring 5+ |   of those, median dependency below 5 |   same without the 10 most shared low repos |   same without the 50 most shared |   roots under one of those 10 |   dependencies in the root's own org |   rank correlation without them |
+|:------------|--------:|-------------------:|-------------------:|--------------------------------------:|--------------------------------------------:|----------------------------------:|------------------------------:|-------------------------------------:|--------------------------------:|
+| pypi        |    1699 |               0.06 |                672 |                                 0.015 |                                       0.009 |                             0.004 |                         0.486 |                                0.041 |                            0.04 |
+| npm         |    1617 |               0.38 |                515 |                                 0.631 |                                       0.592 |                             0.528 |                         0.542 |                                0.074 |                            0.26 |
+| cargo       |    1465 |               0.03 |                339 |                                 0.33  |                                       0.195 |                             0.098 |                         0.909 |                                0.028 |                            0    |
+| rubygems    |    1284 |               0.02 |                206 |                                 0.612 |                                       0.4   |                             0.182 |                         0.756 |                                0.026 |                           -0.02 |
+| go          |    2251 |               0.41 |                863 |                                 0.377 |                                       0.244 |                             0.188 |                         0.814 |                                0.08  |                            0.29 |
+
 ## scale_coverage
 
 | ecosystem   |   dependency packages |   scored |   no scorecard |   no repo link |   scored share |

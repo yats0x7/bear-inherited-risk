@@ -180,6 +180,35 @@ sizes don't. The tables are in `results/reselect_2026-12-13.md`. Rerunning
 the saved 20 roots that day moved the tables by a point or two at most, so
 the change comes from the pick and not from eight days of new data.
 
+**deps.dev stops making new graphs.** From 2026-12-14 deps.dev no longer
+computes a dependency graph for newly published npm, PyPI, Cargo or Maven
+versions. The graphs it already has stay on the API until 2027-05-20 and in
+BigQuery after that. Direct requirements are still served, and so are
+package metadata, project data and advisories
+([google/deps.dev#427](https://github.com/google/deps.dev/issues/427)).
+Their reason is that a precomputed graph is one of many valid ones, and a
+lockfile or an SBOM is closer to what gets installed. The comparison above
+agrees for PyPI, where 4 of 10 trees differ.
+
+What that does to this repo:
+
+- The 20 pinned roots were resolved before the cut-off, so `bear-risk run`
+  gives the same tables until May 2027. After that it needs a resolver of
+  its own.
+- `run --reselect` skips a package when its newest release has no graph.
+  From now on that is every package with a new release, so a fresh pick
+  drifts toward packages that have stopped releasing. I don't know whether
+  the 49 missing graphs on 2026-12-05 had anything to do with this.
+- `bear-risk snapshot` takes its npm and PyPI trees from deps.dev and has
+  the same problem. Its own resolvers for the other three ecosystems don't.
+- The at-scale tables don't rest on deps.dev graphs. The pinned snapshot
+  names pip (uv), npm and cargo as its resolvers, and deps.dev never had
+  graphs for gems or Go.
+
+`lockfile.py` already does the other thing for the 20 roots: npm and uv
+resolve, and the lockfile is read. That isn't wired into root selection or
+the snapshot collector yet.
+
 **GUAC.** The demo loads one SBOM, s3fs as locked a year ago, into an
 in-memory GUAC with `--add-vuln-on-ingest` and queries `CertifyVuln` over
 GraphQL. GUAC finds affected packages at depths 1 to 3, see
@@ -251,6 +280,43 @@ What the pilot got right, and what it missed:
   downloaded crates.io roots against 63% in the deep tail. Trees get bigger
   on the way down too, a median of 16 dependencies against 34, so part of
   that is size. The share of low dependencies barely moves across tiers.
+
+### Own score against the dependencies' scores
+
+For each root I took the median score of its dependencies and set it
+against the root's own score. Top tier only, the table is
+`results/scale_own_vs_inherited.csv`.
+
+| | PyPI | npm | crates.io | RubyGems | Go |
+|---|---|---|---|---|---|
+| rank correlation between the two | 0.06 | 0.38 | 0.03 | 0.02 | 0.41 |
+| roots scoring 5+ | 672 | 515 | 339 | 206 | 863 |
+| of those, dependencies' median below 5 | 1% | 63% | 33% | 61% | 38% |
+| same, without the 10 low repos under most roots | 1% | 59% | 20% | 40% | 24% |
+| same, without the 50 | 0% | 53% | 10% | 18% | 19% |
+| roots that depend on one of those 10 | 49% | 54% | 91% | 76% | 81% |
+| dependencies in the root's own GitHub org | 4% | 7% | 3% | 3% | 8% |
+| rank correlation without them | 0.04 | 0.26 | 0.00 | -0.02 | 0.29 |
+
+- In PyPI, crates.io and RubyGems a root's score tells you nothing about
+  what it depends on. In npm and Go there is a moderate link. About a third
+  of it goes away when I leave out dependencies from the root's own org,
+  and those are only 7% to 8% of the dependencies. The rest I can't explain
+  yet.
+- A root that looks fine and sits on mostly low dependencies is the case
+  this project is about. It is rare in PyPI, and in npm and RubyGems it is
+  the usual case.
+- Where the weakness sits is different. Ten low repos reach 91% of
+  crates.io roots, and without the 50 most shared ones the 33% drops to
+  10%. RubyGems goes from 61% to 18%, while npm only goes from 63% to 53%.
+  npm's low scores are spread over the whole tree, so helping a few shared
+  packages would change less there.
+
+10 and 50 are round numbers, I didn't tune them. The table has no intervals
+yet, and one scored dependency is enough to put a root in it. The explorer
+shows slightly different numbers. Its scatter plots the mid tier too, and
+its Go top-10 list has three golang.org/x repos that score 5 or 5.5, which
+this table doesn't count as low.
 
 The snapshot has no Scorecard scan dates and no provenance for repo links,
 so stale scores and attested links are still pilot-only. So is depth.
@@ -337,6 +403,9 @@ cluster.
 - The PyPI roots were picked on a day when deps.dev had no graph for a third
   of the candidates, so the most downloaded packages are missing from the
   sample. Picking again changes 5 of the 20 roots.
+- deps.dev stopped computing new graphs on 2026-12-14. The pilot runs on
+  its pinned roots until 2027-05-20. Picking new roots, or rebuilding npm
+  and PyPI trees, needs a resolver of its own after that.
 - The code that collected the pinned 5-ecosystem snapshot is not in this
   repo. `bear-risk snapshot` is a separate collector that has only been run
   on a sample. The snapshot files are pinned by hash in

@@ -81,3 +81,47 @@ def test_thresholds_split_overall_key_and_any():
     assert row["overall score below"] == 0.25
     assert row["any of the 4 key checks below"] == 0.5
     assert row["any check at all below"] == 0.75
+
+
+def test_rank_correlation_only_looks_at_order():
+    assert scale.rank_correlation([(1, 10), (2, 11), (3, 500)]) == pytest.approx(1.0)
+    assert scale.rank_correlation([(1, 9), (2, 4), (3, 1)]) == pytest.approx(-1.0)
+
+
+def test_shared_low_repos_most_roots_first():
+    weak, weaker, fine = pkg("weak", 3, "o/weak"), pkg("weaker", 2, "o/weaker"), pkg("fine", 8, "o/fine")
+    nameless = pkg("nameless", 1, "")
+    roots = [(pkg("a", 7, "o/a"), [weak, weaker, fine]), (pkg("b", 7, "o/b"), [weak, fine, nameless])]
+    assert scale.shared_low_repos(roots) == ["o/weak", "o/weaker"]
+
+
+def test_score_pairs_can_leave_repos_out():
+    deps = [pkg("weak", 2, "o/weak"), pkg("x", 4, "o/x"), pkg("y", 9, "o/y"), pkg("unscored", None, "o/z")]
+    roots = [(pkg("root", 7, "o/root"), deps)]
+    assert scale.score_pairs(roots) == [(7, 4)]
+    assert scale.score_pairs(roots, without=frozenset({"o/weak"})) == [(7, 6.5)]
+    assert scale.score_pairs(roots, without=frozenset({"o/weak", "o/x", "o/y"})) == []
+
+
+def test_score_pairs_other_orgs_only():
+    deps = [pkg("sibling", 9, "Acme/tools"), pkg("x", 3, "other/x")]
+    assert scale.score_pairs([(pkg("root", 7, "acme/app"), deps)], other_orgs_only=True) == [(7, 3)]
+
+
+def test_good_root_low_deps_counts_only_roots_at_five_or_more():
+    assert scale.good_root_low_deps([(4, 2), (5, 4.9), (8, 5), (9, 3)]) == (2, 3)
+
+
+def test_own_vs_inherited_on_a_tiny_ecosystem():
+    weak = pkg("weak", 2, "o/weak")
+    packages = [pkg("good", 8, "acme/good"), pkg("poor", 3, "o/poor"), weak] + five_deps(3) + [pkg("d8", 1, "o/d8")]
+    roots = [
+        [0, 1, [2, 3, 4, 5, 6, 7], "top"],  # five deps at 8 and the weak one
+        [1, 2, [2, 8, 3, 4, 5], "top"],  # everything it uses is in its own org
+    ]
+    row = scale.own_vs_inherited({"toy": eco(roots, packages)}).iloc[0]
+    assert row["roots"] == 2
+    assert row["roots scoring 5+"] == 1
+    assert row["of those, median dependency below 5"] == 0
+    assert row["roots under one of those 10"] == 1
+    assert row["dependencies in the root's own org"] == pytest.approx(0.455, abs=1e-3)

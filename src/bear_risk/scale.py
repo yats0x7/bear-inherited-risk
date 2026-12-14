@@ -16,8 +16,10 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+from collections import Counter
 from math import sqrt
 from pathlib import Path
+from statistics import median
 
 import pandas as pd
 import requests
@@ -127,6 +129,51 @@ def dependency_repos(roots: list[tuple[list, list[list]]]) -> dict[str, list]:
     return repos
 
 
+def median_score(deps: list[list]) -> float | None:
+    scores = [d[SCORE] for d in deps if d[SCORE] is not None]
+    return median(scores) if scores else None
+
+
+def rank_correlation(pairs: list[tuple[float, float]]) -> float:
+    """Spearman: the plain correlation of the two rankings, ties share a rank."""
+    df = pd.DataFrame(pairs, columns=["own", "deps"])
+    return df["own"].rank().corr(df["deps"].rank())
+
+
+def owner(repo: str | None) -> str | None:
+    """rust-lang/hashbrown -> rust-lang"""
+    return repo.split("/")[0].lower() if repo else None
+
+
+def shared_low_repos(roots: list[tuple[list, list[list]]]) -> list[str]:
+    """Dependency repos scoring below LOW, the ones under most roots first."""
+    counts: Counter[str] = Counter()
+    for _root, deps in roots:
+        counts.update({d[REPO] for d in deps if d[REPO] and d[SCORE] is not None and d[SCORE] < LOW})
+    return sorted(counts, key=lambda repo: (-counts[repo], repo))
+
+
+def score_pairs(
+    roots: list[tuple[list, list[list]]], without: frozenset[str] = frozenset(), other_orgs_only: bool = False
+) -> list[tuple[float, float]]:
+    """(root's score, median score of its dependencies), leaving out the repos in `without`."""
+    pairs = []
+    for root, deps in roots:
+        kept = [d for d in deps if d[REPO] not in without]
+        if other_orgs_only:
+            kept = [d for d in kept if owner(d[REPO]) != owner(root[REPO])]
+        m = median_score(kept)
+        if m is not None:
+            pairs.append((root[SCORE], m))
+    return pairs
+
+
+def good_root_low_deps(pairs: list[tuple[float, float]]) -> tuple[int, int]:
+    """Of the roots scoring LOW or more, how many have dependencies with a median below LOW."""
+    good = [m for own, m in pairs if own >= LOW]
+    return sum(m < LOW for m in good), len(good)
+
+
 # ---- tables ----------------------------------------------------------------
 
 
@@ -160,6 +207,43 @@ def headline(ecos: dict[str, dict]) -> pd.DataFrame:
                     "low share q3": round(shares.quantile(0.75), 3),
                 }
             )
+    return pd.DataFrame(rows)
+
+
+def own_vs_inherited(ecos: dict[str, dict]) -> pd.DataFrame:
+    """Does a root's own score say anything about its dependencies' scores?
+
+    Then two guesses at why it might: a handful of low repos that everybody
+    depends on, and roots that depend on other repos of their own org.
+    """
+    rows = []
+    for name, eco in ecos.items():
+        roots = analysed_roots(eco, "top")
+        shared = shared_low_repos(roots)
+        top10, top50 = frozenset(shared[:10]), frozenset(shared[:50])
+
+        pairs = score_pairs(roots)
+        low, good = good_root_low_deps(pairs)
+        low10, good10 = good_root_low_deps(score_pairs(roots, without=top10))
+        low50, good50 = good_root_low_deps(score_pairs(roots, without=top50))
+        other_orgs = score_pairs(roots, other_orgs_only=True)
+
+        deps_total = sum(len(deps) for _, deps in roots)
+        same_org = sum(owner(d[REPO]) == owner(root[REPO]) for root, deps in roots for d in deps)
+        rows.append(
+            {
+                "ecosystem": name,
+                "roots": len(pairs),
+                "rank correlation": round(rank_correlation(pairs), 2) + 0.0,
+                "roots scoring 5+": good,
+                "of those, median dependency below 5": round(low / good, 3),
+                "same without the 10 most shared low repos": round(low10 / good10, 3),
+                "same without the 50 most shared": round(low50 / good50, 3),
+                "roots under one of those 10": round(sum(any(d[REPO] in top10 for d in deps) for _, deps in roots) / len(roots), 3),
+                "dependencies in the root's own org": round(same_org / deps_total, 3),
+                "rank correlation without them": round(rank_correlation(other_orgs), 2) + 0.0,  # + 0.0 turns -0.0 into 0.0
+            }
+        )
     return pd.DataFrame(rows)
 
 
@@ -239,6 +323,7 @@ def scale(local: Path | None = None) -> None:
     results.mkdir(exist_ok=True)
     tables = {
         "scale_headline": headline(ecos),
+        "scale_own_vs_inherited": own_vs_inherited(ecos),
         "scale_coverage": coverage(ecos),
         "scale_thresholds": thresholds(ecos, index["checks"]),
         "scale_checks": check_table(ecos, index["checks"]),

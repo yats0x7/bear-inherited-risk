@@ -1,0 +1,26 @@
+
+===== pypi =====  analysed roots 2404, dependency links without a depth 0
+  steps from root   all dependency links   low-scoring links   share low
+      1                12154                   2589            21%
+      2                19111                   2974            16%
+      3                 8083                   1549            19%
+      4                 2287                    615            27%
+     5+                  596                    186            31%
+  direct links are 29% of all links and 33% of low-scoring links
+  roots with a low-scoring dependency:          1877
+    at least one of them asked for directly      1324/1877 = 71% [68-73]
+    all of them further down (never chosen)      553/1877 = 29% [27-32]
+  well-scored roots: all low ones further down   45/143 = 31% [24-39]
+
+===== npm =====  analysed roots 2474, dependency links without a depth 0
+  steps from root   all dependency links   low-scoring links   share low
+      1                14861                   7865            53%
+      2                33847                  18706            55%
+      3                29932                  18129            61%
+      4                19905                  11970            60%
+     5+                21882                  13786            63%
+  direct links are 12% of all links and 11% of low-scoring links
+  roots with a low-scoring dependency:          2422
+    at least one of them asked for directly      2038/2422 = 84% [83-86]
+    all of them further down (never chosen)      384/2422 = 16% [14-17]
+  well-scored roots: all low ones further down   36/146 = 25% [18-32]

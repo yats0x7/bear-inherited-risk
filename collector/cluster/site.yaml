@@ -1,0 +1,64 @@
+# Serves the static explorer page (site/index.html + site/data.json).
+# The files are copied to /out/site on the shared volume, see site.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: site
+  namespace: depstudy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: site}
+  template:
+    metadata:
+      labels: {app: site}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: node4
+      containers:
+        - name: web
+          image: python:3.12-slim
+          command: [python3, -m, http.server, "8000", --directory, /out/site]
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet: {path: /, port: 8000}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: out, mountPath: /out, readOnly: true}
+      volumes:
+        - name: out
+          persistentVolumeClaim:
+            claimName: out
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: site
+  namespace: depstudy
+spec:
+  selector: {app: site}
+  ports:
+    - port: 80
+      targetPort: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: site
+  namespace: depstudy
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: depstudy.airis.org.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: site
+                port: {number: 80}

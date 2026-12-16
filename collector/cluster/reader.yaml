@@ -1,0 +1,20 @@
+# A pod that only mounts the results volume, so files can be copied out.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reader
+  namespace: depstudy
+spec:
+  automountServiceAccountToken: false
+  nodeSelector: {kubernetes.io/hostname: node4}
+  containers:
+    - name: reader
+      image: python:3.12-slim
+      command: [sleep, infinity]
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {cpu: "4", memory: 4Gi}
+      volumeMounts:
+        - {name: out, mountPath: /out}
+  volumes:
+    - {name: out, persistentVolumeClaim: {claimName: out}}

@@ -1,0 +1,24 @@
+apiVersion: batch/v1
+kind: Job
+metadata: {name: resolve-cargotail, namespace: depstudy}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: rust:1
+          command: [python3, /code/resolve.py, cargo, "16"]
+          resources: {requests: {cpu: "2", memory: 2Gi}, limits: {cpu: "12", memory: 16Gi}}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: in, mountPath: /in}
+            - {name: out, mountPath: /out, subPath: run-cargotail}
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: in, configMap: {name: inputs-tail}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}

@@ -1,0 +1,26 @@
+
+===== npm =====  analysed roots 1623, dependency links without a depth 0
+  steps from root   all dependency links   low-scoring links   share low
+      1                 9864                   5214            53%
+      2                20116                  11150            55%
+      3                15656                   9551            61%
+      4                10069                   5775            57%
+     5+                10337                   6294            61%
+  direct links are 15% of all links and 14% of low-scoring links
+  roots with a low-scoring dependency:          1587
+    at least one of them asked for directly      1357/1587 = 86% [84-87]
+    all of them further down (never chosen)      230/1587 = 14% [13-16]
+  well-scored roots: all low ones further down   31/119 = 26% [19-35]
+
+===== cargo =====  analysed roots 1465, dependency links without a depth 230
+  steps from root   all dependency links   low-scoring links   share low
+      1                 9292                   3468            37%
+      2                16204                   5456            34%
+      3                11081                   4507            41%
+      4                 5223                   2004            38%
+     5+                 5008                   1534            31%
+  direct links are 20% of all links and 20% of low-scoring links
+  roots with a low-scoring dependency:          1427
+    at least one of them asked for directly      1113/1427 = 78% [76-80]
+    all of them further down (never chosen)      314/1427 = 22% [20-24]
+  well-scored roots: all low ones further down   13/58 = 22% [14-35]

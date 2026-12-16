@@ -1,0 +1,107 @@
+# Jobs for the Rishihood cluster. Nothing here needs cluster permissions:
+# no service account token is mounted, and package code is never executed.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: depstudy
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: out
+  namespace: depstudy
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 40Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: resolve-pypi
+  namespace: depstudy
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: python:3.12-slim
+          command: [sh, -c, "pip install -q --root-user-action=ignore uv && uv --version && python3 /code/resolve.py pypi 32"]
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "8", memory: 12Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: in, mountPath: /in}
+            - {name: out, mountPath: /out, subPath: run-SAMPLE}   # run.sh puts the sample size here
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: in, configMap: {name: inputs}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: resolve-npm
+  namespace: depstudy
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: node:22
+          command: [python3, /code/resolve.py, npm, "24"]
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "8", memory: 12Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: in, mountPath: /in}
+            - {name: out, mountPath: /out, subPath: run-SAMPLE}   # run.sh puts the sample size here
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: in, configMap: {name: inputs}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: resolve-cargo
+  namespace: depstudy
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: rust:1
+          command: [python3, /code/resolve.py, cargo, "16"]
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "8", memory: 12Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: in, mountPath: /in}
+            - {name: out, mountPath: /out, subPath: run-SAMPLE}   # run.sh puts the sample size here
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: in, configMap: {name: inputs}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}

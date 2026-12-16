@@ -1,0 +1,56 @@
+# Load the Syft SBOMs into GUAC, one job per ecosystem.
+# Start one with:  kubectl apply -f guac-ingest.yaml -l eco=npm
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: batch/v1
+    kind: Job
+    metadata: {name: ingest-pypi, namespace: depstudy, labels: {eco: pypi}}
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector: {kubernetes.io/hostname: node4}
+          containers:
+            - name: ingest
+              image: ghcr.io/guacsec/guac:v1.1.0
+              command: [/opt/guac/guacone, collect, files, /out/pypi/sbom,
+                        --gql-addr, "http://graphql:8080/query", --csub-addr, "collectsub:2782"]
+              volumeMounts: [{name: out, mountPath: /out, readOnly: true}]
+          volumes: [{name: out, persistentVolumeClaim: {claimName: out}}]
+  - apiVersion: batch/v1
+    kind: Job
+    metadata: {name: ingest-npm, namespace: depstudy, labels: {eco: npm}}
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector: {kubernetes.io/hostname: node4}
+          containers:
+            - name: ingest
+              image: ghcr.io/guacsec/guac:v1.1.0
+              command: [/opt/guac/guacone, collect, files, /out/npm/sbom,
+                        --gql-addr, "http://graphql:8080/query", --csub-addr, "collectsub:2782"]
+              volumeMounts: [{name: out, mountPath: /out, readOnly: true}]
+          volumes: [{name: out, persistentVolumeClaim: {claimName: out}}]
+  - apiVersion: batch/v1
+    kind: Job
+    metadata: {name: ingest-cargo, namespace: depstudy, labels: {eco: cargo}}
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector: {kubernetes.io/hostname: node4}
+          containers:
+            - name: ingest
+              image: ghcr.io/guacsec/guac:v1.1.0
+              command: [/opt/guac/guacone, collect, files, /out/cargo/sbom,
+                        --gql-addr, "http://graphql:8080/query", --csub-addr, "collectsub:2782"]
+              volumeMounts: [{name: out, mountPath: /out, readOnly: true}]
+          volumes: [{name: out, persistentVolumeClaim: {claimName: out}}]

@@ -1,0 +1,33 @@
+# Runs Scorecard on the repositories listed in the "unscored" configmap.
+# The GitHub token comes from the secret "github" (key "token"); it only
+# needs to read public repositories. See score.sh.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: score
+  namespace: depstudy
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: python:3.12-slim
+          command: [python3, /code/score.py, "8"]
+          env:
+            - name: GITHUB_AUTH_TOKEN
+              valueFrom: {secretKeyRef: {name: github, key: token}}
+          resources:
+            requests: {cpu: "1", memory: 1Gi}
+            limits: {cpu: "8", memory: 16Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: in, mountPath: /in}
+            - {name: out, mountPath: /out}
+      volumes:
+        - {name: code, configMap: {name: score-code}}
+        - {name: in, configMap: {name: unscored}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}

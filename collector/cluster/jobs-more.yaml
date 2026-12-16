@@ -1,0 +1,63 @@
+# Resolver jobs for the two ecosystems added later. Same rules as jobs.yaml.
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: resolve-rubygems
+  namespace: depstudy
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: ruby:3.3
+          command: [python3, /code/resolve.py, rubygems, "24"]
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "20", memory: 40Gi}   # every bundler holds a lot of the gem index
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: in, mountPath: /in}
+            - {name: out, mountPath: /out, subPath: run-SAMPLE}
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: in, configMap: {name: inputs-more}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: resolve-go
+  namespace: depstudy
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: golang:1
+          command: [python3, /code/resolve.py, go, "40"]
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "8", memory: 12Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: in, mountPath: /in}
+            - {name: out, mountPath: /out, subPath: run-SAMPLE}
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: in, configMap: {name: inputs-more}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}

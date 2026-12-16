@@ -1,0 +1,91 @@
+# One Syft job per ecosystem. Start each after its resolve job has finished:
+#   kubectl -n depstudy apply -f sbom-jobs.yaml -l eco=npm
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sbom-pypi
+  namespace: depstudy
+  labels: {eco: pypi}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: python:3.12-slim
+          command: [python3, /code/sbom.py, pypi, "12"]
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "12", memory: 16Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: out, mountPath: /out}
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sbom-npm
+  namespace: depstudy
+  labels: {eco: npm}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: python:3.12-slim
+          command: [python3, /code/sbom.py, npm, "12"]
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "12", memory: 16Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: out, mountPath: /out}
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sbom-cargo
+  namespace: depstudy
+  labels: {eco: cargo}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: run
+          image: python:3.12-slim
+          command: [python3, /code/sbom.py, cargo, "12"]
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: "2", memory: 2Gi}
+            limits: {cpu: "12", memory: 16Gi}
+          volumeMounts:
+            - {name: code, mountPath: /code}
+            - {name: out, mountPath: /out}
+      volumes:
+        - {name: code, configMap: {name: code}}
+        - {name: out, persistentVolumeClaim: {claimName: out}}

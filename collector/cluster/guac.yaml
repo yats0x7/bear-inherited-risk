@@ -1,0 +1,82 @@
+# GUAC, where the study data is stored and queried over GraphQL
+# (service "graphql", port 8080, inside the cluster only).
+#
+# It uses GUAC's in-memory store. I first tried the Postgres backend, but on
+# this node (Ubuntu 26.04, kernel 7.0) the default AppArmor profile stops
+# Postgres from signalling its own processes and it never finishes starting.
+# I did not want to switch AppArmor off, so the data lives in memory and is
+# loaded again from the SBOM files on the "out" volume after a restart.
+#
+# The deps.dev collector is left out on purpose: it adds dependencies that the
+# package managers do not resolve (LOG.md entries 3 and 11).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: graphql
+  namespace: depstudy
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: graphql}
+  template:
+    metadata:
+      labels: {app: graphql}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: graphql
+          image: ghcr.io/guacsec/guac:v1.1.0
+          workingDir: /guac
+          command: [/opt/guac/guacgql]
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            tcpSocket: {port: 8080}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: "1", memory: 2Gi}
+            limits: {cpu: "8", memory: 24Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: graphql
+  namespace: depstudy
+spec:
+  selector: {app: graphql}
+  ports: [{port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: collectsub
+  namespace: depstudy
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: collectsub}
+  template:
+    metadata:
+      labels: {app: collectsub}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/hostname: node4}
+      containers:
+        - name: collectsub
+          image: ghcr.io/guacsec/guac:v1.1.0
+          workingDir: /guac
+          command: [/opt/guac/guaccsub]
+          ports: [{containerPort: 2782}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "2", memory: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collectsub
+  namespace: depstudy
+spec:
+  selector: {app: collectsub}
+  ports: [{port: 2782}]

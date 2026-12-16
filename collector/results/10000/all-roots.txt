@@ -1,0 +1,221 @@
+snapshot: {'collected': '2026-12-05T21:40:52Z', 'sample': {'retrieved': '2026-12-06', 'size_per_ecosystem': 10000}}
+minimum external dependencies per analysed root: 5 
+
+===== pypi =====
+coverage
+  resolved dependency graph         9634/10000 = 96% [96-97]
+  ... and root has a Scorecard      5566/9634 = 58% [57-59]
+  ... and >=  1 external deps        3509
+  ... and >=  5 external deps        2229
+  ... and >= 10 external deps        1315
+  dependency links with a Scorecard 38673/46096 = 84% [84-84]
+  analysed roots (>= 5 deps)        2229
+  external deps per analysed root   median 12, max 180
+Q1 failing checks, share of scored repositories
+  CII-Best-Practices       2809/2863 = 98% [98-99]
+  Fuzzing                  2637/2860 = 92% [91-93]
+  Branch-Protection        1469/1780 = 83% [81-84]
+  SAST                     2207/2718 = 81% [80-83]
+  Signed-Releases          447/570 = 78% [75-82]
+  Pinned-Dependencies      1947/2512 = 78% [76-79]
+  Token-Permissions        1865/2461 = 76% [74-77]
+  Security-Policy          2024/2863 = 71% [69-72]
+  Code-Review              1661/2843 = 58% [57-60]
+  Maintained               1368/2863 = 48% [46-50]
+  Dependency-Update-Tool   24/105 = 23% [16-32]
+  Vulnerabilities          18/131 = 14% [9-21]
+  Contributors             9/69 = 13% [7-23]
+  CI-Tests                 3/66 = 5% [2-13]
+  Dangerous-Workflow       45/2461 = 2% [1-2]
+  License                  51/2863 = 2% [1-2]
+  Binary-Artifacts         31/2861 = 1% [1-2]
+  Packaging                0/1069 = 0% [0-0]
+Q2 hidden dependency risk
+  root score median 5.2;  dependency score median 6.4
+  main: well-scored >= 7.0, low < 5.0
+    roots in group                              391
+    >= 1 low-scoring dependency                 246/391 = 63% [58-68]
+    >= 1 dependency with a known vulnerability  36/391 = 9% [7-12]
+    >= 1 dependency with no Scorecard result    278/391 = 71% [66-75]
+    share of a root's deps that are low-scoring median 14%
+  second: well-scored >= 6.9 (top quarter), low < 3.3 (bottom quarter)
+    roots in group                              585
+    >= 1 low-scoring dependency                 115/585 = 20% [17-23]
+    >= 1 dependency with a known vulnerability  49/585 = 8% [6-11]
+    >= 1 dependency with no Scorecard result    306/585 = 52% [48-56]
+    share of a root's deps that are low-scoring median 0%
+  all analysed roots, low < 5.0
+    roots in group                              2229
+    >= 1 low-scoring dependency                 1701/2229 = 76% [75-78]
+    >= 1 dependency with a known vulnerability  246/2229 = 11% [10-12]
+    >= 1 dependency with no Scorecard result    1427/2229 = 64% [62-66]
+    share of a root's deps that are low-scoring median 14%
+  root score minus weakest scored dependency: median 1.4, root is higher in 1585/2229 = 71% [69-73]
+  share of scored repos below 5.0 in this ecosystem: 62%
+  >= 1 low dependency: observed 76%, expected 100% if dependencies were drawn at random
+  root score vs median dependency score: Spearman 0.25 [0.21 to 0.29], n=2228
+  share of low-scoring deps, well-scored roots  mean 13%  (n=391)
+  share of low-scoring deps, other roots        mean 17%  (n=1838)
+Q3 shared weak points
+  weak packages (score < 5.0 or known vulnerability): 1037
+  analysed roots depending on at least one: 1715/2229 = 77% [75-79]
+  top  1 weak packages reach 389/2229 = 17% [16-19] of analysed roots
+  top  5 weak packages reach 931/2229 = 42% [40-44] of analysed roots
+  top 10 weak packages reach 1108/2229 = 50% [48-52] of analysed roots
+  top 20 weak packages reach 1265/2229 = 57% [55-59] of analysed roots
+    six                             389 roots   score 3.7
+    h11                             280 roots   score 4.4
+    wrapt                           239 roots   score 3.8
+    mdurl                           223 roots   score 3.4
+    isodate                         199 roots   score 3.8
+    jsonschema-specifications       191 roots   score 4.9
+    httpcore                        185 roots   score 4.7
+    setuptools                      158 roots   score 4.7
+    filelock                        155 roots   score 8.6   has known vulnerability
+    tabulate                        146 roots   score 4.0
+
+===== npm =====
+coverage
+  resolved dependency graph         9729/10000 = 97% [97-98]
+  ... and root has a Scorecard      7815/9729 = 80% [80-81]
+  ... and >=  1 external deps        4338
+  ... and >=  5 external deps        2368
+  ... and >= 10 external deps        1503
+  dependency links with a Scorecard 85069/98709 = 86% [86-86]
+  analysed roots (>= 5 deps)        2368
+  external deps per analysed root   median 15, max 1466
+Q1 failing checks, share of scored repositories
+  CII-Best-Practices       4124/4145 = 99% [99-100]
+  Fuzzing                  4067/4129 = 98% [98-99]
+  Branch-Protection        2945/3198 = 92% [91-93]
+  Signed-Releases          160/179 = 89% [84-93]
+  SAST                     3492/3948 = 88% [87-89]
+  Token-Permissions        2233/2769 = 81% [79-82]
+  Code-Review              3178/4119 = 77% [76-78]
+  Maintained               3158/4145 = 76% [75-77]
+  Pinned-Dependencies      2036/2784 = 73% [71-75]
+  Security-Policy          2518/4145 = 61% [59-62]
+  Dependency-Update-Tool   60/162 = 37% [30-45]
+  Vulnerabilities          33/194 = 17% [12-23]
+  CI-Tests                 11/72 = 15% [9-25]
+  License                  200/4145 = 5% [4-6]
+  Contributors             3/74 = 4% [1-11]
+  Dangerous-Workflow       24/2769 = 1% [1-1]
+  Binary-Artifacts         18/4145 = 0% [0-1]
+  Packaging                0/306 = 0% [0-1]
+Q2 hidden dependency risk
+  root score median 5.1;  dependency score median 3.9
+  main: well-scored >= 7.0, low < 5.0
+    roots in group                              464
+    >= 1 low-scoring dependency                 451/464 = 97% [95-98]
+    >= 1 dependency with a known vulnerability  104/464 = 22% [19-26]
+    >= 1 dependency with no Scorecard result    370/464 = 80% [76-83]
+    share of a root's deps that are low-scoring median 43%
+  second: well-scored >= 6.9 (top quarter), low < 2.5 (bottom quarter)
+    roots in group                              599
+    >= 1 low-scoring dependency                 423/599 = 71% [67-74]
+    >= 1 dependency with a known vulnerability  125/599 = 21% [18-24]
+    >= 1 dependency with no Scorecard result    458/599 = 76% [73-80]
+    share of a root's deps that are low-scoring median 8%
+  all analysed roots, low < 5.0
+    roots in group                              2368
+    >= 1 low-scoring dependency                 2244/2368 = 95% [94-96]
+    >= 1 dependency with a known vulnerability  549/2368 = 23% [22-25]
+    >= 1 dependency with no Scorecard result    1505/2368 = 64% [62-65]
+    share of a root's deps that are low-scoring median 58%
+  root score minus weakest scored dependency: median 2.4, root is higher in 2186/2364 = 92% [91-93]
+  share of scored repos below 5.0 in this ecosystem: 79%
+  >= 1 low dependency: observed 95%, expected 99% if dependencies were drawn at random
+  root score vs median dependency score: Spearman 0.32 [0.28 to 0.36], n=2257
+  share of low-scoring deps, well-scored roots  mean 46%  (n=464)
+  share of low-scoring deps, other roots        mean 59%  (n=1904)
+Q3 shared weak points
+  weak packages (score < 5.0 or known vulnerability): 3381
+  analysed roots depending on at least one: 2248/2368 = 95% [94-96]
+  top  1 weak packages reach 559/2368 = 24% [22-25] of analysed roots
+  top  5 weak packages reach 1148/2368 = 48% [46-50] of analysed roots
+  top 10 weak packages reach 1361/2368 = 57% [55-59] of analysed roots
+  top 20 weak packages reach 1459/2368 = 62% [60-64] of analysed roots
+    debug                           559 roots   score 2.8
+    function-bind                   389 roots   score 4.5
+    hasown                          388 roots   score 3.8
+    js-tokens                       373 roots   score 3.2
+    inherits                        346 roots   score 3.6
+    ansi-styles                     342 roots   score 3.7
+    color-name                      322 roots   score 2.3
+    color-convert                   315 roots   score 4.4
+    picocolors                      313 roots   score 3.2
+    gopd                            295 roots   score 3.8
+
+===== cargo =====
+coverage
+  resolved dependency graph         5450/10000 = 54% [54-55]
+  ... and root has a Scorecard      3292/5450 = 60% [59-62]
+  ... and >=  1 external deps        2728
+  ... and >=  5 external deps        2081
+  ... and >= 10 external deps        1562
+  dependency links with a Scorecard 51913/61540 = 84% [84-85]
+  analysed roots (>= 5 deps)        2081
+  external deps per analysed root   median 19, max 298
+Q1 failing checks, share of scored repositories
+  CII-Best-Practices       2210/2212 = 100% [100-100]
+  SAST                     2094/2164 = 97% [96-97]
+  Branch-Protection        1529/1605 = 95% [94-96]
+  Signed-Releases          69/73 = 95% [87-98]
+  Fuzzing                  2011/2211 = 91% [90-92]
+  Pinned-Dependencies      1425/1580 = 90% [89-92]
+  Security-Policy          1963/2212 = 89% [87-90]
+  Token-Permissions        1335/1568 = 85% [83-87]
+  Maintained               1681/2212 = 76% [74-78]
+  Code-Review              1473/2210 = 67% [65-69]
+  Dependency-Update-Tool   10/20 = 50% [30-70]
+  Contributors             1/9 = 11% [2-44]
+  License                  153/2204 = 7% [6-8]
+  Vulnerabilities          1/45 = 2% [0-12]
+  Dangerous-Workflow       10/1568 = 1% [0-1]
+  Binary-Artifacts         14/2212 = 1% [0-1]
+  CI-Tests                 0/9 = 0% [0-30]
+  Packaging                0/133 = 0% [0-3]
+Q2 hidden dependency risk
+  root score median 3.5;  dependency score median 5.0
+  main: well-scored >= 7.0, low < 5.0
+    roots in group                              94
+    >= 1 low-scoring dependency                 94/94 = 100% [96-100]
+    >= 1 dependency with a known vulnerability  25/94 = 27% [19-36]
+    >= 1 dependency with no Scorecard result    75/94 = 80% [71-87]
+    share of a root's deps that are low-scoring median 36%
+  second: well-scored >= 4.7 (top quarter), low < 2.7 (bottom quarter)
+    roots in group                              532
+    >= 1 low-scoring dependency                 207/532 = 39% [35-43]
+    >= 1 dependency with a known vulnerability  176/532 = 33% [29-37]
+    >= 1 dependency with no Scorecard result    449/532 = 84% [81-87]
+    share of a root's deps that are low-scoring median 0%
+  all analysed roots, low < 5.0
+    roots in group                              2081
+    >= 1 low-scoring dependency                 2066/2081 = 99% [99-100]
+    >= 1 dependency with a known vulnerability  714/2081 = 34% [32-36]
+    >= 1 dependency with no Scorecard result    1632/2081 = 78% [77-80]
+    share of a root's deps that are low-scoring median 38%
+  root score minus weakest scored dependency: median 0.8, root is higher in 1439/2081 = 69% [67-71]
+  share of scored repos below 5.0 in this ecosystem: 85%
+  >= 1 low dependency: observed 99%, expected 100% if dependencies were drawn at random
+  root score vs median dependency score: Spearman 0.13 [0.08 to 0.18], n=2077
+  share of low-scoring deps, well-scored roots  mean 36%  (n=94)
+  share of low-scoring deps, other roots        mean 39%  (n=1987)
+Q3 shared weak points
+  weak packages (score < 5.0 or known vulnerability): 1478
+  analysed roots depending on at least one: 2066/2081 = 99% [99-100]
+  top  1 weak packages reach 1602/2081 = 77% [75-79] of analysed roots
+  top  5 weak packages reach 1845/2081 = 89% [87-90] of analysed roots
+  top 10 weak packages reach 1921/2081 = 92% [91-93] of analysed roots
+  top 20 weak packages reach 1976/2081 = 95% [94-96] of analysed roots
+    quote                          1602 roots   score 4.3
+    cfg-if                         1008 roots   score 3.9
+    autocfg                         627 roots   score 3.3
+    ryu                             587 roots   score 4.7
+    num-traits                      517 roots   score 3.8
+    winapi                          492 roots   score 2.5
+    winapi-i686-pc-windows-gnu      489 roots   score 2.5
+    winapi-x86_64-pc-windows-gnu    489 roots   score 2.5
+    once_cell                       462 roots   score 4.0
+    rustversion                     396 roots   score 4.0
